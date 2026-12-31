@@ -6,6 +6,7 @@ const nav = [
   { to: '/', label: 'Discovery' },
   { to: '/providers', label: 'Providers' },
   { to: '/models', label: 'Models' },
+  { to: '/community', label: 'Community' },
 ]
 const authNav = [
   { to: '/projects', label: 'Projects' },

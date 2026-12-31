@@ -61,6 +61,50 @@ class UserRole(StrEnum):
     ADMIN = "admin"
 
 
+class ContributionKind(StrEnum):
+    API_DISCOVERY = "api_discovery"
+    FREE_TIER = "free_tier"
+    LOCAL_MODEL = "local_model"
+    INTEGRATION_EXAMPLE = "integration_example"
+    PROJECT_EXPERIENCE = "project_experience"
+    CATALOG_CORRECTION = "catalog_correction"
+
+
+class CommunityStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    REMOVED = "removed"
+
+
+class CommunityVerification(StrEnum):
+    UNVERIFIED = "unverified"
+    SOURCE_LINKED = "source_linked"
+    DISPUTED = "disputed"
+    STALE = "stale"
+
+
+class ReportReason(StrEnum):
+    SPAM = "spam"
+    INACCURATE = "inaccurate"
+    STALE = "stale"
+    SECRET = "secret"
+    ABUSE = "abuse"
+    OTHER = "other"
+
+
+class ReportStatus(StrEnum):
+    OPEN = "open"
+    REVIEWED = "reviewed"
+    DISMISSED = "dismissed"
+
+
+class ReviewTargetType(StrEnum):
+    PROVIDER = "provider"
+    MODEL = "model"
+    OFFERING = "offering"
+
+
 class ProjectStatus(StrEnum):
     ACTIVE = "active"
     ARCHIVED = "archived"

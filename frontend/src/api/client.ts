@@ -1,4 +1,4 @@
-import type { ApiConfig, AuthResponse, Bookmark, Category, Collection, CollectionDetail, CollectionItem, ImportResult, Model, Note, Offering, OfferingTag, Page, Project, ProjectProfile, Provider, Recommendation, RecommendationCandidate, RecommendationMode, Requirements, SavedOffering, Tag, UsageAssumptions, User } from './types'
+import type { ApiConfig, AuthResponse, Bookmark, Category, Collection, CollectionDetail, CollectionItem, CommunityComment, CommunityContribution, CommunityReview, ImportResult, Model, Note, Offering, OfferingTag, Page, Project, ProjectProfile, Provider, PublicCollection, Recommendation, RecommendationCandidate, RecommendationMode, Requirements, SavedOffering, Tag, UsageAssumptions, User } from './types'
 
 const TOKEN_KEY = 'modelatlas_token'
 
@@ -128,4 +128,32 @@ export const api = {
     request<{ comparison: RecommendationCandidate[] }>(`/api/v1/projects/${id}/recommendations/${recId}/compare`, { method: 'POST', body: { offering_ids } }),
   costEstimate: (offering_id: number, usage: UsageAssumptions) =>
     request<{ offering_id: number; estimate: any }>('/api/v1/advisor/cost-estimate', { method: 'POST', body: { offering_id, usage } }),
+
+  // V4 community
+  community: (params: Record<string, string | number | boolean | undefined> = {}) =>
+    request<{ items: CommunityContribution[]; total: number; page: number; page_size: number }>(`/api/v1/community/contributions${qs(params)}`),
+  myContributions: () => request<CommunityContribution[]>('/api/v1/community/mine'),
+  contributionRevisions: (id: number) => request<Array<{ revision_number: number; editor_id: number; snapshot: Record<string, unknown>; reason?: string | null; created_at: string }>>(`/api/v1/community/contributions/${id}/revisions`),
+  createContribution: (body: Record<string, unknown>) => request<CommunityContribution>('/api/v1/community/contributions', { method: 'POST', body }),
+  updateContribution: (id: number, body: Record<string, unknown>) => request<CommunityContribution>(`/api/v1/community/contributions/${id}`, { method: 'PATCH', body }),
+  deleteContribution: (id: number) => request<void>(`/api/v1/community/contributions/${id}`, { method: 'DELETE' }),
+  voteContribution: (id: number, value: -1 | 1) => request<{ contribution_id: number; value: number }>(`/api/v1/community/contributions/${id}/vote`, { method: 'POST', body: { value } }),
+  comments: (id: number) => request<CommunityComment[]>(`/api/v1/community/contributions/${id}/comments`),
+  addComment: (id: number, body: string) => request<CommunityComment>(`/api/v1/community/contributions/${id}/comments`, { method: 'POST', body: { body } }),
+  reportContribution: (id: number, reason: string, details?: string) => request<{ id: number; status: string }>(`/api/v1/community/contributions/${id}/reports`, { method: 'POST', body: { reason, details } }),
+  saveDiscovery: (collection_id: number, contribution_id: number) => request<{ private: boolean }>(`/api/v1/workspace/collections/${collection_id}/discoveries/${contribution_id}`, { method: 'POST' }),
+  savedDiscoveries: (collection_id: number) => request<CommunityContribution[]>(`/api/v1/workspace/collections/${collection_id}/discoveries`),
+  removeSavedDiscovery: (collection_id: number, contribution_id: number) => request<void>(`/api/v1/workspace/collections/${collection_id}/discoveries/${contribution_id}`, { method: 'DELETE' }),
+  createReview: (body: { target_type: string; target_id: number; rating: number; body: string }) => request<{ id: number; status: string; subjective: boolean }>('/api/v1/community/reviews', { method: 'POST', body }),
+  reviews: (target_type: string, target_id: number) => request<CommunityReview[]>(`/api/v1/community/reviews${qs({ target_type, target_id })}`),
+  markReviewHelpful: (id: number) => request<{ review_id: number; helpful_count: number }>(`/api/v1/community/reviews/${id}/helpful`, { method: 'POST' }),
+  publicCollections: (q?: string) => request<{ items: PublicCollection[]; total: number; page: number; page_size: number }>(`/api/v1/community/collections${qs({ q })}`),
+  publishCollection: (id: number, body: { title: string; public_description?: string; offering_ids: number[] }) => request<PublicCollection>(`/api/v1/workspace/collections/${id}/publish`, { method: 'POST', body }),
+  ownedPublication: (id: number) => request<PublicCollection>(`/api/v1/workspace/collections/${id}/publication`),
+  unpublishCollection: (id: number) => request<void>(`/api/v1/workspace/collections/${id}/publish`, { method: 'DELETE' }),
+  moderationDashboard: () => request<any>('/api/v1/admin/community/moderation'),
+  moderateContribution: (id: number, body: { decision: string; note?: string; verification_status?: string }) => request<CommunityContribution>(`/api/v1/admin/community/contributions/${id}/decision`, { method: 'POST', body }),
+  moderateReview: (id: number, body: { decision: string; note?: string }) => request<any>(`/api/v1/admin/community/reviews/${id}/decision`, { method: 'POST', body }),
+  decideReport: (id: number, body: { decision: string; note?: string }) => request<any>(`/api/v1/admin/community/reports/${id}/decision`, { method: 'POST', body }),
+  moderationActions: () => request<any[]>('/api/v1/admin/community/actions'),
 }

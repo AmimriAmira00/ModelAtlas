@@ -9,6 +9,7 @@ from app import __version__
 from app.admin.routers import router as admin_router
 from app.auth.routers import router as auth_router
 from app.catalog.routers import router as catalog_router
+from app.community.routers import router as community_router
 from app.core.config import get_settings
 from app.core.errors import APIError, register_exception_handlers
 from app.db.session import get_engine
@@ -21,9 +22,8 @@ app = FastAPI(
     title=settings.app_name,
     version=__version__,
     description=(
-        "AI API & Model Directory with a personal workspace and an Intelligent Project Advisor. "
-        "Public read endpoints for the catalog, plus authenticated private workspace and project "
-        "endpoints. Catalog write operations are not exposed as public endpoints."
+        "AI API & Model Directory with a personal workspace, Intelligent Project Advisor, and "
+        "community knowledge sharing. Catalog facts remain separately moderated from user submissions."
     ),
     docs_url="/docs",
     redoc_url="/redoc",
@@ -44,6 +44,7 @@ app.include_router(auth_router)
 app.include_router(workspace_router)
 app.include_router(admin_router)
 app.include_router(projects_router)
+app.include_router(community_router)
 
 
 @app.get("/api/v1/health", tags=["health"], summary="Check API and PostgreSQL connectivity")

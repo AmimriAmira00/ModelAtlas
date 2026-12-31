@@ -39,7 +39,7 @@ def test_openapi_contains_no_public_catalog_write_endpoints(client: TestClient) 
         # authenticated users. The public catalog surface must remain read-only.
         if path.startswith((
             "/api/v1/auth", "/api/v1/workspace", "/api/v1/admin",
-            "/api/v1/projects", "/api/v1/advisor",
+            "/api/v1/projects", "/api/v1/advisor", "/api/v1/community",
         )):
             continue
         assert not (set(operations.keys()) & write_methods), path

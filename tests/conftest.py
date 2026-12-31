@@ -14,7 +14,10 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
 from app.db.models import (
-    ApiConfiguration, Bookmark, Category, Collection, CollectionItem, ImportedEvidence, Model, Note,
+    ApiConfiguration, Bookmark, Category, Collection, CollectionContribution, CollectionItem,
+    CollectionPublication, CollectionPublicationItem, CommunityComment, CommunityReview,
+    Contribution, ContributionReport, ContributionRevision, ContributionVote, ModerationAction,
+    ReviewHelpful, ImportedEvidence, Model, Note,
     Offering, OfferingTag, Project, ProjectProfile, Provider, Recommendation,
     RecommendationCandidate, ScoringConfig, Snapshot, Source, User, UserTag, model_categories,
 )
@@ -32,6 +35,9 @@ def _alembic_config(url: str) -> Config:
 def _clear_data(session: Session) -> None:
     # child tables first
     for table in (
+        ModerationAction, ReviewHelpful, ContributionVote, CommunityComment, ContributionReport,
+        ContributionRevision, CollectionPublicationItem, CollectionPublication, CollectionContribution,
+        CommunityReview, Contribution,
         RecommendationCandidate, Recommendation, ScoringConfig, ProjectProfile, ImportedEvidence, Project,
         OfferingTag, UserTag, Note, Bookmark, CollectionItem, Collection, ApiConfiguration,
         Snapshot, model_categories, Offering, Model, Provider, Source, Category, User,

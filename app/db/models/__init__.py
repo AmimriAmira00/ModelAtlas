@@ -1,6 +1,11 @@
 """Import all ORM models so Base.metadata is complete for Alembic."""
 
 from app.db.models.category import Category, model_categories
+from app.db.models.community import (
+    CollectionContribution, CollectionPublication, CollectionPublicationItem,
+    CommunityComment, CommunityReview, Contribution, ContributionReport,
+    ContributionRevision, ContributionVote, ModerationAction, ReviewHelpful,
+)
 from app.db.models.model import Model
 from app.db.models.offering import Offering
 from app.db.models.projects import (
@@ -35,6 +40,17 @@ __all__ = [
     "Recommendation",
     "RecommendationCandidate",
     "model_categories",
+    "Contribution",
+    "ContributionRevision",
+    "ContributionVote",
+    "CommunityComment",
+    "CommunityReview",
+    "ReviewHelpful",
+    "ContributionReport",
+    "ModerationAction",
+    "CollectionPublication",
+    "CollectionPublicationItem",
+    "CollectionContribution",
 ]
 
 from app.db.base import Base  # noqa: E402  (re-export for convenience)

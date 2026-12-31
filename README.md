@@ -1,13 +1,13 @@
-# ModelAtlas — V3: Intelligent Project Advisor
+# ModelAtlas — V4: Community and Knowledge Sharing
 
 ModelAtlas helps developers discover, organize, compare, evaluate, select and combine AI APIs and
 local models according to their project requirements. It is designed for students, independent
 developers and engineers with limited budgets, and requires **no paid AI API key** to run.
 
-Version 3 adds private, versioned projects, README/plain-text import with evidence locations,
-clarifications and requirement confirmation, a deterministic multi-criteria recommendation engine,
-cost estimation and side-by-side comparison. All V1 catalog and V2 auth/workspace behavior, data
-and API contracts are preserved.
+Version 4 adds a moderated community hub for AI API/free-tier/local-model discoveries, integration
+examples, project experiences, catalog correction proposals, subjective reviews and explicitly
+published collections. Community data is separate from verified catalog facts. V1 catalog, V2
+workspace/authentication and V3 project advisor behavior and API contracts are preserved.
 
 ## Requirements
 
@@ -137,6 +137,32 @@ Authenticated admin catalog writes (`/api/v1/admin`, `role=admin` required):
 
 - CRUD for `/providers`, `/models`, `/offerings`, plus `/sources` and `/snapshots`.
 
+Community (`/api/v1/community`; public discovery reads, authenticated submissions/interactions):
+
+- `GET /community/contributions` supports text, provider/model, capability, category, deployment,
+  tag, publication date, popularity and verification-status filters. Popularity is explicitly not
+  a model-quality signal.
+- `POST /community/contributions`, `GET /community/mine`, owner `PATCH`/`DELETE`, and revision
+  history. New or edited content is pending moderation; owners retain revision history.
+- Contribution votes (one row per account; up/down can be changed), comments, reports including
+  stale-information reports, subjective provider/model/offering reviews and helpful-review marks.
+- `POST /workspace/collections/{id}/discoveries/{contribution_id}` saves an approved discovery to
+  an existing **private** collection.
+- `POST /workspace/collections/{id}/publish` publishes an explicit snapshot of selected offerings
+  with a separate public title/description. Collections are private by default;
+  `DELETE /workspace/collections/{id}/publish` unpublishes them. Public DTOs contain only the
+  explicitly selected catalog offerings and public metadata—never private notes, projects, configs
+  or credentials.
+- Admin-only `/admin/community/moderation`, contribution/review/report decision routes and
+  `/admin/community/actions` history. Catalog correction submissions are proposals only and never
+  mutate catalog records automatically.
+
+Published text is length-limited, stripped of HTML tags/control characters, scanned for common
+credential patterns, and rate-limited. External URLs must use HTTP(S) and cannot embed credentials.
+Submitted experiences are labelled as community claims; source-linked means a link was supplied,
+not that the claim has been independently verified. Administrators are the configured moderators
+in this release.
+
 ## Frontend pages
 
 Discovery dashboard, provider directory and detail, model directory and detail (including offering
@@ -144,13 +170,15 @@ comparison), offering detail, login, registration, private **Projects** (create/
 delete, README/text import, requirement review and clarifications, mode and usage selection,
 saved analyses, candidate comparison and exclusion reasons), personal workspace, collections,
 bookmarks, private notes and account settings. Authenticated pages redirect to `/login` when no
-valid token exists.
+valid token exists. V4 adds **Community** search/submission/reviews/comments/reporting, an
+administrator moderation dashboard, and explicit publish/unpublish controls in Collections.
 
 ## Security notes
 
 See `docs/adr/0004-auth-and-workspace-v2.md` for the authentication strategy,
 `docs/adr/0005-deterministic-project-advisor-v3.md` for untrusted-import handling and deterministic
-scoring, and `docs/credential-vault-design.md` for the future encrypted credential vault design
+scoring, `docs/adr/0006-community-publication-and-moderation-v4.md` for community/publication
+boundaries, and `docs/credential-vault-design.md` for the future encrypted credential vault design
 (not implemented). No secrets are committed to Git. Imported documents are treated as untrusted
 data, never executed, and secrets are redacted before any optional external adapter call.
 ModelAtlas never makes automatic paid AI API requests.

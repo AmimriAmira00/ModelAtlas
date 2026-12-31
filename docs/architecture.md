@@ -1,9 +1,9 @@
-# Architecture (V3)
+# Architecture (V4)
 
 ## Overview
 
-ModelAtlas V3 is a single FastAPI application backed by PostgreSQL plus a React/TypeScript/Vite
-single-page frontend. Domain logic is separated from persistence and HTTP routing:
+ModelAtlas V4 remains a single FastAPI application backed by PostgreSQL plus a React/TypeScript/Vite
+single-page frontend. Community submissions are stored separately from verified catalog facts:
 
 ```text
 Browser (React SPA) ──HTTP /api/v1──> app/main.py
@@ -15,7 +15,7 @@ Browser (React SPA) ──HTTP /api/v1──> app/main.py
         │                               │                                │
         ▼                               ▼                                ▼
  app/admin/routers.py            app/projects/routers.py         app/workspace/routers.py
- (admin-protected writes)        (private projects & advisor)     (personal data)
+ (admin-protected catalog)      (private projects & advisor)     (personal data)
                                         │
                        ┌────────────────┼────────────────┐
                        ▼                ▼                ▼
@@ -28,6 +28,11 @@ Browser (React SPA) ──HTTP /api/v1──> app/main.py
 
 Local operator ──> app/cli.py ──> app/catalog/services.py / account creation
 ```
+
+`app/community/routers.py` implements public discovery, authenticated contributions/interactions,
+private collection membership/publication and admin moderation. `app/community/security.py`
+centralizes content checks and rate limits. Community records reference catalog rows but never
+write catalog facts.
 
 ## Data model
 
@@ -65,6 +70,22 @@ Local operator ──> app/cli.py ──> app/catalog/services.py / account crea
   scores, evidence coverage, explanation, advantages, limitations, cost estimate, alternatives,
   exclusion reasons and cached display fields (provider/model/deployment/pricing/docs links).
 
+### Community (V4, migration `2ad0efdd17d2`)
+- **Contribution**: owner, kind, moderation state, independent verification label, text, optional
+  provider/model/offering FKs, source URL, category/tag JSON, integration instructions, observed
+  limitations/date and optional proposed correction.
+- **ContributionRevision**: immutable numbered JSON snapshot for initial content, owner edits and
+  owner removals. Moderator decisions are separately auditable.
+- **ContributionVote**: unique `(contribution_id, user_id)`, check-constrained `-1/+1`.
+- **CommunityComment**, **CommunityReview**, **ReviewHelpful**: discussion, moderated subjective
+  1–5 reviews (provider/model/offering targets) and unique helpful indicators.
+- **ContributionReport** + **ModerationAction**: stale/inaccurate/abuse/secret reports, moderator
+  decisions and decision history.
+- **CollectionContribution**: private saved-discovery membership in a user's collection.
+- **CollectionPublication** + **CollectionPublicationItem**: explicit public projection with a
+  separate public title/description and selected catalog offering IDs. Public reads do not serialize
+  the private `Collection` row or other workspace/project objects.
+
 ## Authentication and authorization
 
 - Password hashing: `pbkdf2_sha256$390000$salt$digest` with random 16-byte salt and constant-time
@@ -75,6 +96,9 @@ Local operator ──> app/cli.py ──> app/catalog/services.py / account crea
   additionally requires `UserRole.ADMIN`.
 - Every workspace and project query filters by `user.id` and ownership helpers return 404 for
   foreign IDs, preventing existence disclosure.
+- Community owners edit/remove only their own content. Anonymous reads expose only approved
+  contributions/reviews and explicit public collection projections. Moderator actions require the
+  existing `get_current_admin` dependency.
 - Public catalog routes remain GET-only. Administrative catalog writes are only possible via
   local CLI or `/api/v1/admin/*` with an admin token.
 - Full V2 security trade-offs are documented in `docs/adr/0004-auth-and-workspace-v2.md`.
@@ -109,15 +133,32 @@ Local operator ──> app/cli.py ──> app/catalog/services.py / account crea
 7. **Persistence and audit**: every recommendation stores catalog snapshot hash and scoring version,
    plus all included and excluded candidates. See `docs/adr/0005-deterministic-project-advisor-v3.md`.
 
+## Community pipeline (V4)
+
+1. Authenticated submissions are field-limited and catalog references are checked for existence
+   and consistency. Category slugs must match catalog categories.
+2. `clean_text()` strips HTML tags/control characters and rejects common credential patterns.
+   Source URLs must be HTTP(S) and cannot contain embedded credentials. Contribution, comment,
+   review and report creation have per-user hourly limits; duplicate titles/open reports are
+   rejected.
+3. Contributions and reviews start `pending`; only admin moderation can approve/reject/remove.
+   Owner edits create immutable numbered revisions and return the submission to pending review.
+4. User reviews are always labelled subjective. A supplied official-source link is labelled
+   `source_linked`, not independently verified. Popularity represents community activity, not model
+   quality. Catalog corrections remain proposals; moderation never writes catalog facts.
+5. Published collections use a separate allowlist object containing a user-supplied public title,
+   public description and selected offerings. Unpublishing removes that public projection while
+   preserving the private collection.
+
 ## Frontend architecture
 
 - `frontend/src/api/client.ts`: typed fetch wrapper, query serialization, bearer token handling,
   multipart upload support and structured error messages; `types.ts` defines API DTOs.
 - `frontend/src/auth/AuthContext.tsx`: session bootstrap via `/auth/me`, login/register/logout.
-- `frontend/src/components/`: persistent sidebar/topbar layout (with Projects navigation),
+- `frontend/src/components/`: persistent sidebar/topbar layout (with Projects and Community navigation),
   `ProtectedRoute`, shared `Loading`/`Empty`/`ErrorBox`/`Unknown`/`BoolBadge` indicators.
-- `frontend/src/pages/`: one component per implemented route, including V3 `ProjectsPage` and
-  `ProjectDetailPage`; all catalog and advisor data comes from the backend API, never mock data.
+- `frontend/src/pages/`: V3 Projects pages, V4 Community and admin Moderation pages, collection
+  publication controls; catalog/advisor/community data comes from the backend API, never mock data.
 - `vite.config.ts` proxies `/api` to `127.0.0.1:8000` for local development.
 
 ## API conventions
@@ -135,13 +176,17 @@ Portable helpers keep migrations working on PostgreSQL 17.4 and SQLite test fall
 `Enum(..., native_enum=False)` + CHECK constraints, `JSON().with_variant(JSONB(), "postgresql")`,
 timezone-aware timestamps with `CURRENT_TIMESTAMP` defaults. Migrations:
 `b6c00634879d` (V1 catalog) → `c1d2e3f4a5b6` (V2 users/workspace) →
-`d4e5f6a7b8c9` (V3 projects/advisor) → `e5f6a7b8c9d0` (candidate display fields).
+`d4e5f6a7b8c9` (V3 projects/advisor) → `e5f6a7b8c9d0` (candidate display fields) →
+`2ad0efdd17d2` (V4 community).
 
 ## Security posture
 
 No API keys, passwords or secrets in source or seed data; `.env` gitignored; secrets never logged
 or returned in API responses. Imported/external content is untrusted and never executed; secrets
 are redacted before optional external adapter calls and external transmission requires consent.
+Community text is treated as untrusted plain text, credential-scanned, rate-limited and moderated
+before public visibility. Public collection objects are explicit selected-offering projections;
+private collection descriptions, notes, projects and API configurations are not included.
 ModelAtlas never makes automatic paid API calls. Real credential storage is deferred until the
 vault design (`docs/credential-vault-design.md`) is reviewed and approved.
 
@@ -152,6 +197,9 @@ vault design (`docs/credential-vault-design.md`) is reviewed and approved.
   relationships, migrations, CRUD, search/filters, pagination, unknown metadata, admin
   protection, authentication, token expiry, workspace CRUD/cross-user isolation, README parsing,
   extraction evidence, missing info/contradictions, secret redaction, no-LLM operation, weight
-  validation, hard constraints, deterministic ranking, cost formulas and project ownership.
+   validation, hard constraints, deterministic ranking, cost formulas and project ownership;
+   community publication privacy, ownership, votes, comments, reports, moderation permissions,
+   revision history, secret rejection, reviews and catalog-correction non-mutation.
 - Frontend: Vitest + Testing Library (`frontend/src/test/`) covers routing/protected redirects,
-  token storage and real API-client HTTP integration (including V3 advisor flows) with mocked fetch.
+  token storage and real API-client HTTP integration (including V3 advisor and V4 community flows)
+  with mocked fetch.

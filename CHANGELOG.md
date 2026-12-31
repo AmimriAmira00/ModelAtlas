@@ -2,6 +2,35 @@
 
 All notable changes to ModelAtlas are documented here.
 
+## [4.0.0] - 2026-12-31
+
+### Added
+
+- Community contributions for API/free-tier/local discoveries, integrations, project experiences
+  and catalog correction proposals, with provider/model/offering references, source links,
+  categories, normalized tags, instructions, limitations and observation dates.
+- Pending/approved/rejected/removed workflow, owner editing/removal, immutable contribution
+  revision snapshots and admin moderation decisions/history.
+- Public community search/filter by text, provider, model, capability, category, deployment, tag,
+  publication date and verification label; popularity sorting explicitly does not indicate quality.
+- One-account contribution votes, comments, abuse/stale reports, subjective provider/model/offering
+  reviews and unique helpful-review indicators.
+- Private saving of approved discoveries into user-owned collections.
+- Explicit public collection publication snapshots with selected offerings and separate public
+  metadata; private collections remain private until published and can be unpublished.
+- Output/content validation, HTML/control-character stripping, common secret-pattern detection,
+  safe HTTP(S) source URLs, per-user rate limits and owner/moderator authorization.
+- Admin moderation dashboard and APIs. Catalog corrections remain proposals; moderator decisions
+  never directly overwrite verified catalog facts.
+- Alembic migration `2ad0efdd17d2` adding community contributions/revisions/votes/comments/reviews/
+  reports/moderation, public collection snapshots and private saved-discovery membership.
+- Community and moderation frontend pages, collection publication controls and typed API client.
+
+### Preserved
+
+- V1 catalog and seed facts; V2 auth/workspace; V3 private projects, extraction and recommendation
+  behavior. No benchmark execution system was introduced.
+
 ## [3.0.0] - 2026-12-31
 
 ### Added

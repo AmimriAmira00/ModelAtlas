@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "ModelAtlas"
-    app_version: str = "3.0.0"
+    app_version: str = "4.0.0"
     environment: str = "local"
     debug: bool = False
     database_url: str = "postgresql+psycopg://modelatlas:modelatlas@localhost:5432/modelatlas"

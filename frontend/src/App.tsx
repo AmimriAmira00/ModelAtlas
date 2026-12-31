@@ -16,6 +16,8 @@ import { NotesPage } from './pages/NotesPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { ProjectsPage } from './pages/ProjectsPage'
 import { ProjectDetailPage } from './pages/ProjectDetailPage'
+import { CommunityPage } from './pages/CommunityPage'
+import { ModerationPage } from './pages/ModerationPage'
 
 export function App() {
   return (
@@ -27,6 +29,7 @@ export function App() {
         <Route path="/models" element={<ModelsPage />} />
         <Route path="/models/:id" element={<ModelDetailPage />} />
         <Route path="/offerings/:id" element={<OfferingDetailPage />} />
+        <Route path="/community" element={<CommunityPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/projects" element={<ProtectedRoute><ProjectsPage /></ProtectedRoute>} />
@@ -36,6 +39,7 @@ export function App() {
         <Route path="/bookmarks" element={<ProtectedRoute><BookmarksPage /></ProtectedRoute>} />
         <Route path="/notes" element={<ProtectedRoute><NotesPage /></ProtectedRoute>} />
         <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+        <Route path="/community/moderation" element={<ProtectedRoute><ModerationPage /></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

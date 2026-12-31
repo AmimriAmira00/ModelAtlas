@@ -100,3 +100,31 @@ export type UsageAssumptions = {
   input_tokens_per_request: number; output_tokens_per_request: number;
   requests_per_month: number; retry_rate: number; infrastructure_cost_usd: number;
 }
+export type ContributionKind = 'api_discovery' | 'free_tier' | 'local_model' | 'integration_example' | 'project_experience' | 'catalog_correction'
+export type CommunityVerification = 'unverified' | 'source_linked' | 'disputed' | 'stale'
+export type CommunityContribution = {
+  id: number; owner_id: number; kind: ContributionKind; status: string;
+  verification_status: CommunityVerification; title: string; description: string;
+  provider_id?: number | null; provider_name?: string | null;
+  model_id?: number | null; model_name?: string | null; offering_id?: number | null;
+  deployment_type?: string | null; official_source_url?: string | null;
+  category_slugs: string[]; tags: string[]; integration_instructions?: string | null;
+  observed_limitations?: string | null; observed_at?: string | null;
+  correction_field?: string | null; proposed_correction?: string | null;
+  created_at: string; updated_at: string; published_at?: string | null;
+  upvotes: number; downvotes: number; score: number; comment_count: number;
+  popularity_note: string; fact_status_note: string;
+}
+export type CommunityComment = { id: number; owner_id: number; body: string; created_at: string }
+export type CommunityReview = {
+  id: number; owner_id: number; target_type: 'provider' | 'model' | 'offering';
+  target_id: number; rating: number; body: string; subjective: true;
+  helpful_count: number; created_at: string; note: string;
+}
+export type PublicCollection = {
+  id: number; owner_id: number; title: string; public_description?: string | null;
+  published_at: string; offerings: Array<{
+    offering_id: number; offering_slug: string; provider_id: number; provider_name: string;
+    model_id: number; model_name: string; deployment_type?: string | null; model_version?: string | null;
+  }>;
+}
