@@ -153,6 +153,7 @@ class RecommendationRequest(BaseModel):
     use_ai_assisted: bool = False
     consent_to_external: bool = False
     ai_provider: Optional[str] = None
+    benchmark_run_ids: list[int] = Field(default_factory=list, max_length=10)
 
 
 class CostEstimateRequest(BaseModel):

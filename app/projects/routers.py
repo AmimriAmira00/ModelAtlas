@@ -370,7 +370,17 @@ def create_recommendation(
         raise APIError(400, "ai_disabled", "AI-assisted analysis is not enabled on this deployment.")
     req = Requirements.model_validate(profile.requirements_json or {})
     items = catalog_items_from_db(db)
-    result = recommend(items, req, payload.mode, payload.usage, payload.weights)
+    benchmark_evidence = {}
+    if payload.benchmark_run_ids:
+        from app.benchmarks.service import compatible_recommendation_evidence
+
+        benchmark_evidence = compatible_recommendation_evidence(
+            db, user.id, payload.benchmark_run_ids, req.required_tasks or []
+        )
+    result = recommend(
+        items, req, payload.mode, payload.usage, payload.weights,
+        benchmark_evidence=benchmark_evidence,
+    )
     rec = service.persist_recommendation(db, project.id, profile.id, result, payload.usage.model_dump())
     db.commit()
     db.refresh(rec)

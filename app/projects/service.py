@@ -175,6 +175,7 @@ def _candidate_out(c: RecommendationCandidate) -> dict[str, Any]:
         "pricing": c.pricing_json,
         "documentation_url": c.documentation_url,
         "pricing_url": c.pricing_url,
+        "benchmark_evidence": c.benchmark_evidence_json,
         "criteria_scores": c.criteria_scores_json,
         "evidence_coverage": c.evidence_coverage_json,
         "explanation": c.explanation,
@@ -228,6 +229,7 @@ def persist_recommendation(
             pricing_json=cand["pricing"],
             documentation_url=cand["documentation_url"],
             pricing_url=cand["pricing_url"],
+            benchmark_evidence_json=cand.get("benchmark_evidence"),
         ))
     for exc in result["excluded"]:
         session.add(RecommendationCandidate(
@@ -247,6 +249,7 @@ def persist_recommendation(
             pricing_json=exc["pricing"],
             documentation_url=exc["documentation_url"],
             pricing_url=exc["pricing_url"],
+            benchmark_evidence_json=None,
         ))
     session.flush()
     return rec

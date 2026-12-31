@@ -7,6 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app import __version__
 from app.admin.routers import router as admin_router
+from app.benchmarks.routers import router as benchmarks_router
 from app.auth.routers import router as auth_router
 from app.catalog.routers import router as catalog_router
 from app.community.routers import router as community_router
@@ -45,6 +46,7 @@ app.include_router(workspace_router)
 app.include_router(admin_router)
 app.include_router(projects_router)
 app.include_router(community_router)
+app.include_router(benchmarks_router)
 
 
 @app.get("/api/v1/health", tags=["health"], summary="Check API and PostgreSQL connectivity")

@@ -454,10 +454,42 @@ def recommend(
     mode: RecommendationMode,
     usage: UsageAssumptions,
     weights: Optional[Weights] = None,
+    benchmark_evidence: Optional[dict[int, dict[str, Any]]] = None,
 ) -> dict[str, Any]:
     """Produce ranked included candidates and explicit exclusion reasons."""
     resolved = resolve_weights(mode, weights)
     normalized = normalize_metrics(items)
+    benchmark_evidence = benchmark_evidence or {}
+    if benchmark_evidence:
+        # Do not mix generic catalog measurements with task-specific benchmark evidence;
+        # untested offerings stay unknown for these two benchmark-derived criteria.
+        for metrics in normalized.values():
+            metrics["quality"] = None
+            metrics["latency"] = None
+    benchmark_latencies = [
+        float(value["mean_latency_ms"])
+        for value in benchmark_evidence.values()
+        if value.get("mean_latency_ms") is not None
+    ]
+    latency_min = min(benchmark_latencies) if benchmark_latencies else None
+    latency_max = max(benchmark_latencies) if benchmark_latencies else None
+    for offering_id, evidence in benchmark_evidence.items():
+        metrics = normalized.get(offering_id)
+        if metrics is None:
+            continue
+        primary = next((
+            evidence.get(key) for key in (
+                "f1", "accuracy", "exact_match", "schema_compliance", "safe_checks_passed"
+            ) if evidence.get(key) is not None
+        ), None)
+        if primary is not None:
+            metrics["quality"] = max(0.0, min(1.0, float(primary)))
+        latency = evidence.get("mean_latency_ms")
+        if latency is not None and latency_min is not None:
+            metrics["latency"] = (
+                1.0 if latency_max == latency_min
+                else 1.0 - ((float(latency) - latency_min) / (latency_max - latency_min))
+            )
     included: list[dict[str, Any]] = []
     excluded: list[dict[str, Any]] = []
 
@@ -487,7 +519,13 @@ def recommend(
         if reasons:
             excluded.append({**base, "exclusion_reasons": reasons})
             continue
-        scored = score_candidate(item, normalized, resolved)
+        scored = score_candidate(item, normalized[item.offering_id], resolved)
+        candidate_benchmark = benchmark_evidence.get(item.offering_id)
+        if candidate_benchmark:
+            scored["advantages"].append(
+                f"Comparable benchmark evidence supplied by run #{candidate_benchmark['run_id']} "
+                f"({candidate_benchmark['task_category']}, dataset {candidate_benchmark['dataset_hash'][:12]})."
+            )
         included.append({
             "item": item,
             "candidate": {
@@ -500,6 +538,7 @@ def recommend(
                 "advantages": scored["advantages"],
                 "limitations": scored["limitations"],
                 "exclusion_reasons": [],
+                "benchmark_evidence": candidate_benchmark,
             },
         })
 
@@ -538,6 +577,10 @@ def recommend(
                 "are reported per candidate as evidence coverage and uncertainty."
             ),
             "validation_plan": _validation_plan(req, mode, ranked),
+            "benchmark_evidence": {
+                "run_ids": sorted({v["run_id"] for v in benchmark_evidence.values()}),
+                "provenance_note": "Only completed runs with matching task, dataset hash and evaluation method are used; untested offerings retain unknown measurements.",
+            } if benchmark_evidence else None,
         },
         "candidates": ranked,
         "excluded": excluded,

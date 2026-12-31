@@ -11,12 +11,13 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
+        env_ignore_empty=True,
         extra="ignore",
         case_sensitive=False,
     )
 
     app_name: str = "ModelAtlas"
-    app_version: str = "4.0.0"
+    app_version: str = "5.0.0"
     environment: str = "local"
     debug: bool = False
     database_url: str = "postgresql+psycopg://modelatlas:modelatlas@localhost:5432/modelatlas"
@@ -32,6 +33,22 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.0-flash"
     gemini_api_key: Optional[str] = None
     max_import_bytes: int = Field(default=512 * 1024, ge=1024, le=5 * 1024 * 1024)
+    # V5 benchmark execution. Credentials are process environment variables only.
+    benchmarks_enabled: bool = True
+    openai_compatible_base_url: Optional[str] = None
+    openai_api_key: Optional[str] = None
+    gemini_input_price_per_million: Optional[float] = Field(default=None, ge=0)
+    gemini_output_price_per_million: Optional[float] = Field(default=None, ge=0)
+    openai_input_price_per_million: Optional[float] = Field(default=None, ge=0)
+    openai_output_price_per_million: Optional[float] = Field(default=None, ge=0)
+    benchmark_max_spend_usd: float = Field(default=25.0, gt=0)
+    benchmark_max_requests_per_run: int = Field(default=1000, ge=1, le=100000)
+    benchmark_max_tokens_per_run: int = Field(default=1_000_000, ge=1000)
+    benchmark_max_cases: int = Field(default=100, ge=1, le=1000)
+    benchmark_max_repetitions: int = Field(default=10, ge=1, le=100)
+    benchmark_worker_concurrency: int = Field(default=2, ge=1, le=32)
+    benchmark_max_job_attempts: int = Field(default=2, ge=1, le=5)
+    benchmark_request_timeout_seconds: float = Field(default=60.0, ge=1, le=300)
 
     @property
     def allowed_origins(self) -> list[str]:

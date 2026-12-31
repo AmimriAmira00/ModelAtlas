@@ -175,6 +175,29 @@ def test_deterministic_ranking_and_stable_ties():
     assert tied == sorted(tied)
 
 
+def test_compatible_benchmark_evidence_is_explicit_and_unmeasured_candidates_stay_unknown():
+    items = [_item(offering_id=7), _item(offering_id=3)]
+    evidence = {
+        7: {
+            "run_id": 42, "task_category": "text_classification",
+            "dataset_hash": "a" * 64, "mean_latency_ms": 80.0,
+            "f1": 0.95, "failure_rate": 0.0,
+        },
+    }
+    result = recommend(
+        items, Requirements(), RecommendationMode.QUALITY_FIRST, UsageAssumptions(),
+        benchmark_evidence=evidence,
+    )
+    candidate = next(c for c in result["candidates"] if c["offering_id"] == 7)
+    untested = next(c for c in result["candidates"] if c["offering_id"] == 3)
+    assert candidate["benchmark_evidence"]["run_id"] == 42
+    assert "benchmark evidence" in " ".join(candidate["advantages"]).lower()
+    assert candidate["criteria_scores"]["quality"] == pytest.approx(0.95)
+    assert untested["benchmark_evidence"] is None
+    assert untested["criteria_scores"]["quality"] is None
+    assert result["summary"]["benchmark_evidence"]["run_ids"] == [42]
+
+
 def test_cost_formula_and_unknown_prices():
     usage = UsageAssumptions(
         input_tokens_per_request=1000, output_tokens_per_request=500,

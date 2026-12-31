@@ -1,13 +1,12 @@
-# ModelAtlas — V4: Community and Knowledge Sharing
+# ModelAtlas — V5: Reproducible AI Benchmark Laboratory
 
 ModelAtlas helps developers discover, organize, compare, evaluate, select and combine AI APIs and
 local models according to their project requirements. It is designed for students, independent
 developers and engineers with limited budgets, and requires **no paid AI API key** to run.
 
-Version 4 adds a moderated community hub for AI API/free-tier/local-model discoveries, integration
-examples, project experiences, catalog correction proposals, subjective reviews and explicitly
-published collections. Community data is separate from verified catalog facts. V1 catalog, V2
-workspace/authentication and V3 project advisor behavior and API contracts are preserved.
+Version 5 adds reproducible, opt-in benchmarks with local and optional external model adapters,
+deterministic evaluations, durable jobs, spend/token/request controls, comparable recommendation
+evidence and moderated sanitized community summaries. V1–V4 behavior is preserved.
 
 ## Requirements
 
@@ -36,6 +35,7 @@ TEST_DATABASE_URL=postgresql+psycopg://modelatlas:modelatlas@localhost:5432/mode
 SECRET_KEY=change-me-in-env
 CORS_ORIGINS=http://localhost:8000,http://127.0.0.1:8000,http://localhost:5173,http://127.0.0.1:5173
 ENABLE_AI_ANALYSIS=false
+BENCHMARKS_ENABLED=true
 ```
 
 Create the role and databases once with `psql`:
@@ -66,6 +66,21 @@ npm run dev
 Open http://127.0.0.1:5173. Vite proxies `/api` to `http://127.0.0.1:8000`, so no CORS
 changes are required for local development. Swagger docs remain available at
 http://127.0.0.1:8000/docs.
+
+### V5 benchmark worker
+
+Start the API as above, then in another PowerShell window start the durable queue worker:
+
+```powershell
+python -m app.benchmarks.worker
+```
+
+Open **Benchmarks** in the authenticated UI. Save a definition, inspect its estimate, then explicitly
+confirm the request count and maximum budget before queuing. The deterministic `mock` provider can
+be used without any external service. Ollama is local. For Gemini or an OpenAI-compatible endpoint,
+set credentials and trusted per-million input/output prices only in the server `.env`; do not put
+keys in benchmark JSON or browser settings. Unknown pricing blocks execution. Coding checks are
+text-only; source is never executed. The worker must be running for queued work to progress.
 
 ### Optional: create an administrator account
 
@@ -172,13 +187,17 @@ saved analyses, candidate comparison and exclusion reasons), personal workspace,
 bookmarks, private notes and account settings. Authenticated pages redirect to `/login` when no
 valid token exists. V4 adds **Community** search/submission/reviews/comments/reporting, an
 administrator moderation dashboard, and explicit publish/unpublish controls in Collections.
+V5 adds the authenticated **Benchmarks** workspace with estimates, confirmed asynchronous runs,
+progress/cancellation, separate metric views and sanitized community publishing.
 
 ## Security notes
 
 See `docs/adr/0004-auth-and-workspace-v2.md` for the authentication strategy,
 `docs/adr/0005-deterministic-project-advisor-v3.md` for untrusted-import handling and deterministic
 scoring, `docs/adr/0006-community-publication-and-moderation-v4.md` for community/publication
-boundaries, and `docs/credential-vault-design.md` for the future encrypted credential vault design
+boundaries, and `docs/adr/0007-v5-benchmark-worker-and-provider-credentials.md` for benchmark
+execution. Provider keys remain server-environment-only; `docs/credential-vault-design.md` is a
+future encrypted credential vault design
 (not implemented). No secrets are committed to Git. Imported documents are treated as untrusted
 data, never executed, and secrets are redacted before any optional external adapter call.
 ModelAtlas never makes automatic paid AI API requests.

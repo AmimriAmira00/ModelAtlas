@@ -143,6 +143,7 @@ class RecommendationCandidate(Base, TimestampMixin):
     pricing_json: Mapped[Any] = mapped_column(json_column(), nullable=True)
     documentation_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     pricing_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    benchmark_evidence_json: Mapped[Any] = mapped_column(json_column(), nullable=True)
 
     recommendation = relationship("Recommendation", back_populates="candidates")
     offering = relationship("Offering")

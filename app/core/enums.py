@@ -99,6 +99,28 @@ class ReportStatus(StrEnum):
     DISMISSED = "dismissed"
 
 
+class BenchmarkTask(StrEnum):
+    TEXT_CLASSIFICATION = "text_classification"
+    STRUCTURED_JSON_EXTRACTION = "structured_json_extraction"
+    INFORMATION_EXTRACTION = "information_extraction"
+    CODING_CORRECTNESS = "coding_correctness"
+
+
+class BenchmarkEvaluation(StrEnum):
+    CLASSIFICATION = "classification"
+    STRUCTURED_JSON = "structured_json"
+    INFORMATION_EXTRACTION = "information_extraction"
+    SAFE_CODE_CHECKS = "safe_code_checks"
+
+
+class BenchmarkRunStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
 class ReviewTargetType(StrEnum):
     PROVIDER = "provider"
     MODEL = "model"

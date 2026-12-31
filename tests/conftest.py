@@ -18,6 +18,7 @@ from app.db.models import (
     CollectionPublication, CollectionPublicationItem, CommunityComment, CommunityReview,
     Contribution, ContributionReport, ContributionRevision, ContributionVote, ModerationAction,
     ReviewHelpful, ImportedEvidence, Model, Note,
+    BenchmarkCase, BenchmarkDefinition, BenchmarkJob, BenchmarkResult, BenchmarkRun,
     Offering, OfferingTag, Project, ProjectProfile, Provider, Recommendation,
     RecommendationCandidate, ScoringConfig, Snapshot, Source, User, UserTag, model_categories,
 )
@@ -35,6 +36,7 @@ def _alembic_config(url: str) -> Config:
 def _clear_data(session: Session) -> None:
     # child tables first
     for table in (
+        BenchmarkResult, BenchmarkJob, BenchmarkRun, BenchmarkCase, BenchmarkDefinition,
         ModerationAction, ReviewHelpful, ContributionVote, CommunityComment, ContributionReport,
         ContributionRevision, CollectionPublicationItem, CollectionPublication, CollectionContribution,
         CommunityReview, Contribution,

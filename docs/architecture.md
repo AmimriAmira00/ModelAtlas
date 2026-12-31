@@ -1,30 +1,22 @@
-# Architecture (V4)
+# Architecture (V5)
 
 ## Overview
 
-ModelAtlas V4 remains a single FastAPI application backed by PostgreSQL plus a React/TypeScript/Vite
-single-page frontend. Community submissions are stored separately from verified catalog facts:
+ModelAtlas V5 remains a modular FastAPI application backed by PostgreSQL plus a
+React/TypeScript/Vite single-page frontend. V5 adds a separately operated benchmark worker.
+Community submissions are stored separately from verified catalog facts:
 
 ```text
 Browser (React SPA) ──HTTP /api/v1──> app/main.py
-                                        │
-        ┌───────────────────────────────┼────────────────────────────────┐
-        ▼                               ▼                                ▼
- app/catalog/routers.py          app/auth/routers.py             app/workspace/routers.py
- (public GET)                    (register/login/me)             (bearer-protected)
-        │                               │                                │
-        ▼                               ▼                                ▼
- app/admin/routers.py            app/projects/routers.py         app/workspace/routers.py
- (admin-protected catalog)      (private projects & advisor)     (personal data)
-                                        │
-                       ┌────────────────┼────────────────┐
-                       ▼                ▼                ▼
-              app/projects/analysis.py  app/projects/engine.py  app/projects/llm.py
-              (untrusted Markdown)      (deterministic score)   (opt-in adapters)
-                       │                │                │
-                       └──────── service.py / schemas.py ┘
-                                        ▼
-                              app/db/models/* ──> PostgreSQL (Alembic)
+                                        ├── catalog/auth/workspace/projects/community routers
+                                        └── app/benchmarks/routers.py ──> PostgreSQL job queue
+                                                                              │
+                                                        python -m app.benchmarks.worker
+                                                                              │
+                                                        mock/Ollama/Gemini/OpenAI-compatible
+
+Project advisor: analysis.py → deterministic engine.py → project service → PostgreSQL
+All ORM models and schema changes: app/db/models/* → Alembic → PostgreSQL
 
 Local operator ──> app/cli.py ──> app/catalog/services.py / account creation
 ```
@@ -150,14 +142,38 @@ write catalog facts.
    public description and selected offerings. Unpublishing removes that public projection while
    preserving the private collection.
 
+## Benchmark laboratory (V5)
+
+1. Authenticated owners create private benchmark definitions and test cases for classification,
+   structured JSON, information extraction or safe coding checks. Credential-like strings are
+   rejected. Expected outputs are not sent to providers.
+2. Isolated adapters support deterministic mock, Ollama, Gemini and configured OpenAI-compatible
+   endpoints. Provider credentials are server environment variables only; no credentials are
+   accepted from the browser or saved in the database.
+3. The estimate endpoint performs token/request/spend preflight. Every run requires explicit user
+   confirmation. External execution is blocked unless input and output prices are configured.
+   Token estimates use a byte heuristic and are not billing guarantees.
+4. `benchmark_jobs` is a durable database queue claimed with `SKIP LOCKED`. A separately started
+   worker supports bounded concurrency, progress, cancellation, heartbeat and bounded retries:
+   `python -m app.benchmarks.worker`. The API process does not execute provider calls.
+5. Run configuration and dataset snapshots are hashed. Deterministic evaluators distinguish
+   execution failures from incorrect answers. Coding checks only compare source text; no code is
+   compiled, imported or executed. Subjective/provider claims are not treated as ground truth.
+6. Recommendation evidence requires completed runs matching task, dataset hash, prompt and
+   evaluator. Untested offerings remain unknown for benchmark-derived measurements.
+7. Community publishing builds an allowlisted aggregate-only projection. Prompts, cases, expected
+   values, raw generations, project identifiers and credentials are excluded; contributions enter
+   the existing moderation queue.
+
 ## Frontend architecture
 
 - `frontend/src/api/client.ts`: typed fetch wrapper, query serialization, bearer token handling,
   multipart upload support and structured error messages; `types.ts` defines API DTOs.
 - `frontend/src/auth/AuthContext.tsx`: session bootstrap via `/auth/me`, login/register/logout.
-- `frontend/src/components/`: persistent sidebar/topbar layout (with Projects and Community navigation),
+- `frontend/src/components/`: persistent sidebar/topbar layout (with Projects, Benchmarks and Community navigation),
   `ProtectedRoute`, shared `Loading`/`Empty`/`ErrorBox`/`Unknown`/`BoolBadge` indicators.
-- `frontend/src/pages/`: V3 Projects pages, V4 Community and admin Moderation pages, collection
+- `frontend/src/pages/`: V3 Projects pages, V4 Community and admin Moderation pages, V5 Benchmarks,
+  collection
   publication controls; catalog/advisor/community data comes from the backend API, never mock data.
 - `vite.config.ts` proxies `/api` to `127.0.0.1:8000` for local development.
 
@@ -177,7 +193,8 @@ Portable helpers keep migrations working on PostgreSQL 17.4 and SQLite test fall
 timezone-aware timestamps with `CURRENT_TIMESTAMP` defaults. Migrations:
 `b6c00634879d` (V1 catalog) → `c1d2e3f4a5b6` (V2 users/workspace) →
 `d4e5f6a7b8c9` (V3 projects/advisor) → `e5f6a7b8c9d0` (candidate display fields) →
-`2ad0efdd17d2` (V4 community).
+`2ad0efdd17d2` (V4 community) → `ccf4d9aae09d` (benchmark definitions/runs/jobs/results) →
+`7f3cce0148cb` (benchmark evidence on recommendation candidates).
 
 ## Security posture
 
@@ -187,8 +204,9 @@ are redacted before optional external adapter calls and external transmission re
 Community text is treated as untrusted plain text, credential-scanned, rate-limited and moderated
 before public visibility. Public collection objects are explicit selected-offering projections;
 private collection descriptions, notes, projects and API configurations are not included.
-ModelAtlas never makes automatic paid API calls. Real credential storage is deferred until the
-vault design (`docs/credential-vault-design.md`) is reviewed and approved.
+ModelAtlas never makes automatic paid API calls. V5 credentials are environment-injected only;
+credential storage remains deferred until `docs/credential-vault-design.md` is approved. Every
+paid benchmark run needs explicit confirmation and known prices; unknown cost fails closed.
 
 ## Testing strategy
 
@@ -199,7 +217,8 @@ vault design (`docs/credential-vault-design.md`) is reviewed and approved.
   extraction evidence, missing info/contradictions, secret redaction, no-LLM operation, weight
    validation, hard constraints, deterministic ranking, cost formulas and project ownership;
    community publication privacy, ownership, votes, comments, reports, moderation permissions,
-   revision history, secret rejection, reviews and catalog-correction non-mutation.
+    revision history, secret rejection, reviews and catalog-correction non-mutation. V5 covers
+    deterministic evaluation, adapters, preflight, ownership, worker results and sanitized sharing.
 - Frontend: Vitest + Testing Library (`frontend/src/test/`) covers routing/protected redirects,
   token storage and real API-client HTTP integration (including V3 advisor and V4 community flows)
   with mocked fetch.

@@ -17,8 +17,11 @@ SECRET_PATTERNS = (
     re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b"),
     re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"),
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"),
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----"),
     re.compile(r"(?i)\b(?:api[_ -]?key|secret|password|token)\s*[:=]\s*['\"]?[A-Za-z0-9/+=._-]{12,}"),
     re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{20,}"),
+    re.compile(r"\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?)://[^\s\"']+"),
 )
 HTML_TAG = re.compile(r"<[^>]*>")
 CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
@@ -33,6 +36,20 @@ def clean_text(value: str | None, *, required: bool = False) -> str | None:
     if required and not cleaned:
         raise APIError(422, "empty_content", "Content must contain readable text.")
     return cleaned or None
+
+
+def assert_no_secrets(value: object, *, label: str = "content") -> None:
+    """Reject credential-like strings recursively without echoing the value."""
+    if isinstance(value, str):
+        if any(pattern.search(value) for pattern in SECRET_PATTERNS):
+            raise APIError(400, "secret_detected", f"Remove credentials from {label} before saving or executing it.")
+    elif isinstance(value, dict):
+        for key, child in value.items():
+            assert_no_secrets(str(key), label=label)
+            assert_no_secrets(child, label=label)
+    elif isinstance(value, (list, tuple)):
+        for child in value:
+            assert_no_secrets(child, label=label)
 
 
 def validate_public_url(value: str | None) -> str | None:

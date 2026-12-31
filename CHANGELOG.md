@@ -2,6 +2,29 @@
 
 All notable changes to ModelAtlas are documented here.
 
+## [5.0.0] - 2026-12-31
+
+### Added
+
+- Private benchmark definitions and immutable run snapshots for classification, structured JSON,
+  information extraction and non-executing coding checks.
+- Deterministic mock, Ollama, Gemini and configurable OpenAI-compatible provider adapters.
+  Credentials are environment-injected only; no browser key input or credential persistence.
+- Explicit execution confirmation, conservative token/request/cost preflight, deployment/run caps,
+  unknown external pricing fail-closed, and per-request limit rechecks.
+- Durable PostgreSQL-backed benchmark jobs with separate worker process, concurrency bounds,
+  progress, cancellation, heartbeats, bounded retries and safe error codes.
+- Reproducible run hashes, per-sample results and deterministic accuracy, precision/recall/F1,
+  JSON/schema, latency, token, cost and execution-failure metrics.
+- Comparable completed-run evidence in V3 recommendations; untested offerings retain unknown
+  benchmark measurements.
+- Allowlisted sanitized community summary submission through existing moderation.
+- Benchmark API/UI and migrations `ccf4d9aae09d` and `7f3cce0148cb`.
+
+### Preserved
+
+- All V1–V4 behavior. Benchmark calls are never autonomous; generated code is never executed.
+
 ## [4.0.0] - 2026-12-31
 
 ### Added

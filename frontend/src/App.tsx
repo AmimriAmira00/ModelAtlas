@@ -18,6 +18,7 @@ import { ProjectsPage } from './pages/ProjectsPage'
 import { ProjectDetailPage } from './pages/ProjectDetailPage'
 import { CommunityPage } from './pages/CommunityPage'
 import { ModerationPage } from './pages/ModerationPage'
+import { BenchmarkPage } from './pages/BenchmarkPage'
 
 export function App() {
   return (
@@ -30,6 +31,7 @@ export function App() {
         <Route path="/models/:id" element={<ModelDetailPage />} />
         <Route path="/offerings/:id" element={<OfferingDetailPage />} />
         <Route path="/community" element={<CommunityPage />} />
+        <Route path="/benchmarks" element={<ProtectedRoute><BenchmarkPage /></ProtectedRoute>} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/projects" element={<ProtectedRoute><ProjectsPage /></ProtectedRoute>} />

@@ -1,4 +1,4 @@
-import type { ApiConfig, AuthResponse, Bookmark, Category, Collection, CollectionDetail, CollectionItem, CommunityComment, CommunityContribution, CommunityReview, ImportResult, Model, Note, Offering, OfferingTag, Page, Project, ProjectProfile, Provider, PublicCollection, Recommendation, RecommendationCandidate, RecommendationMode, Requirements, SavedOffering, Tag, UsageAssumptions, User } from './types'
+import type { ApiConfig, AuthResponse, BenchmarkDefinition, BenchmarkRun, Bookmark, Category, Collection, CollectionDetail, CollectionItem, CommunityComment, CommunityContribution, CommunityReview, ImportResult, Model, Note, Offering, OfferingTag, Page, Project, ProjectProfile, Provider, PublicCollection, Recommendation, RecommendationCandidate, RecommendationMode, Requirements, SavedOffering, Tag, UsageAssumptions, User } from './types'
 
 const TOKEN_KEY = 'modelatlas_token'
 
@@ -156,4 +156,15 @@ export const api = {
   moderateReview: (id: number, body: { decision: string; note?: string }) => request<any>(`/api/v1/admin/community/reviews/${id}/decision`, { method: 'POST', body }),
   decideReport: (id: number, body: { decision: string; note?: string }) => request<any>(`/api/v1/admin/community/reports/${id}/decision`, { method: 'POST', body }),
   moderationActions: () => request<any[]>('/api/v1/admin/community/actions'),
+
+  // V5 Benchmark Laboratory
+  benchmarks: () => request<BenchmarkDefinition[]>('/api/v1/benchmarks'),
+  benchmark: (id: number) => request<BenchmarkDefinition>(`/api/v1/benchmarks/${id}`),
+  createBenchmark: (body: Record<string, unknown>) => request<BenchmarkDefinition>('/api/v1/benchmarks', { method: 'POST', body }),
+  estimateBenchmark: (id: number) => request<any>(`/api/v1/benchmarks/${id}/estimate`, { method: 'POST' }),
+  benchmarkRuns: (id: number) => request<BenchmarkRun[]>(`/api/v1/benchmarks/${id}/runs`),
+  startBenchmark: (id: number, body: { confirm_execution_and_budget: boolean; use_cached_result?: boolean }) => request<BenchmarkRun & { estimate: any; worker_command: string }>(`/api/v1/benchmarks/${id}/runs`, { method: 'POST', body }),
+  benchmarkRun: (id: number) => request<BenchmarkRun & { configuration: any; results: any[] }>(`/api/v1/benchmarks/runs/${id}`),
+  cancelBenchmarkRun: (id: number) => request<any>(`/api/v1/benchmarks/runs/${id}/cancel`, { method: 'POST' }),
+  publishBenchmarkSummary: (id: number) => request<{ contribution_id: number; status: string; note: string }>(`/api/v1/benchmarks/runs/${id}/publish-community`, { method: 'POST' }),
 }

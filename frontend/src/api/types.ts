@@ -128,3 +128,19 @@ export type PublicCollection = {
     model_id: number; model_name: string; deployment_type?: string | null; model_version?: string | null;
   }>;
 }
+export type BenchmarkDefinition = {
+  id: number; name: string; description?: string | null; task_category: string;
+  dataset_name: string; dataset_version: string; evaluation_method: string;
+  models: Array<{ provider: string; model: string; model_version?: string | null; offering_id?: number | null; parameters: Record<string, unknown> }>;
+  repetitions: number; max_execution_budget_usd: number; max_total_tokens: number;
+  max_requests: number; created_at: string; updated_at: string;
+  prompt_template?: string;
+  cases?: Array<{ case_number: number; input: unknown; expected_output: unknown; evaluation_config: Record<string, unknown> }>;
+}
+export type BenchmarkRun = {
+  id: number; benchmark_id: number; status: string; total_cases: number;
+  completed_cases: number; estimated_cost_usd?: number | null; cost_estimate_known: boolean;
+  max_execution_budget_usd: number; started_at?: string | null; completed_at?: string | null;
+  cancelled_at?: string | null; summary?: Record<string, any> | null;
+  created_at: string; config_hash: string; cached?: boolean;
+}
