@@ -1,0 +1,91 @@
+import type { ApiConfig, AuthResponse, Bookmark, Category, Collection, CollectionDetail, CollectionItem, Model, Note, Offering, OfferingTag, Page, Provider, SavedOffering, Tag, User } from './types'
+
+const TOKEN_KEY = 'modelatlas_token'
+
+function storage() {
+  try {
+    if (typeof localStorage !== 'undefined') return localStorage
+  } catch {
+    /* ignore */
+  }
+  return { getItem: (_k: string) => null, setItem: (_k: string, _v: string) => {}, removeItem: (_k: string) => {} }
+}
+
+export function getToken() { return storage().getItem(TOKEN_KEY) }
+export function setToken(token: string) { storage().setItem(TOKEN_KEY, token) }
+export function clearToken() { storage().removeItem(TOKEN_KEY) }
+
+type Opts = { method?: string; body?: unknown; token?: string | null }
+async function request<T>(path: string, opts: Opts = {}): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  const token = opts.token ?? getToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  const res = await fetch(path, { method: opts.method ?? 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined })
+  if (res.status === 204) return undefined as T
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    const msg = data?.error?.message || data?.detail || `Request failed (${res.status})`
+    throw new Error(msg)
+  }
+  return data as T
+}
+
+function qs(params: Record<string, string | number | boolean | undefined | null>) {
+  const sp = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined || v === null || v === '') continue
+    sp.set(k, String(v))
+  }
+  const s = sp.toString()
+  return s ? `?${s}` : ''
+}
+
+export const api = {
+  // auth
+  register: (body: { email: string; password: string; display_name?: string }) => request<AuthResponse>('/api/v1/auth/register', { method: 'POST', body }),
+  login: (body: { email: string; password: string }) => request<AuthResponse>('/api/v1/auth/login', { method: 'POST', body }),
+  me: (token?: string | null) => request<User>('/api/v1/auth/me', { token }),
+  updateMe: (body: { display_name?: string | null }) => request<User>('/api/v1/auth/me', { method: 'PATCH', body }),
+  logout: () => request<{ logged_out: boolean }>('/api/v1/auth/logout', { method: 'POST' }),
+
+  // catalog
+  categories: () => request<Page<Category>>('/api/v1/categories'),
+  providers: (p: Record<string, any> = {}) => request<Page<Provider>>(`/api/v1/providers${qs(p)}`),
+  provider: (id: number) => request<Provider>(`/api/v1/providers/${id}`),
+  models: (p: Record<string, any> = {}) => request<Page<Model>>(`/api/v1/models${qs(p)}`),
+  model: (id: number) => request<Model>(`/api/v1/models/${id}`),
+  offerings: (p: Record<string, any> = {}) => request<Page<Offering>>(`/api/v1/offerings${qs(p)}`),
+  offering: (id: number) => request<Offering>(`/api/v1/offerings/${id}`),
+
+  // workspace
+  collections: () => request<Collection[]>('/api/v1/workspace/collections'),
+  createCollection: (body: { name: string; description?: string }) => request<Collection>('/api/v1/workspace/collections', { method: 'POST', body }),
+  collection: (id: number) => request<CollectionDetail>(`/api/v1/workspace/collections/${id}`),
+  updateCollection: (id: number, body: { name?: string; description?: string }) => request<Collection>(`/api/v1/workspace/collections/${id}`, { method: 'PATCH', body }),
+  deleteCollection: (id: number) => request<void>(`/api/v1/workspace/collections/${id}`, { method: 'DELETE' }),
+  addCollectionItem: (id: number, offering_id: number) => request<CollectionItem>(`/api/v1/workspace/collections/${id}/items`, { method: 'POST', body: { offering_id } }),
+  removeCollectionItem: (id: number, offeringId: number) => request<void>(`/api/v1/workspace/collections/${id}/items/${offeringId}`, { method: 'DELETE' }),
+
+  bookmarks: () => request<Bookmark[]>('/api/v1/workspace/bookmarks'),
+  addBookmark: (offering_id: number) => request<Bookmark>('/api/v1/workspace/bookmarks', { method: 'POST', body: { offering_id } }),
+  removeBookmark: (offeringId: number) => request<void>(`/api/v1/workspace/bookmarks/${offeringId}`, { method: 'DELETE' }),
+
+  notes: (offering_id?: number) => request<Note[]>(`/api/v1/workspace/notes${qs({ offering_id })}`),
+  createNote: (body: { offering_id?: number; title: string; body: string }) => request<Note>('/api/v1/workspace/notes', { method: 'POST', body }),
+  updateNote: (id: number, body: { title?: string; body?: string }) => request<Note>(`/api/v1/workspace/notes/${id}`, { method: 'PATCH', body }),
+  deleteNote: (id: number) => request<void>(`/api/v1/workspace/notes/${id}`, { method: 'DELETE' }),
+
+  tags: () => request<Tag[]>('/api/v1/workspace/tags'),
+  createTag: (name: string) => request<Tag>('/api/v1/workspace/tags', { method: 'POST', body: { name } }),
+  deleteTag: (id: number) => request<void>(`/api/v1/workspace/tags/${id}`, { method: 'DELETE' }),
+  offeringTags: (offering_id?: number) => request<OfferingTag[]>(`/api/v1/workspace/offering-tags${qs({ offering_id })}`),
+  addOfferingTag: (offering_id: number, tag_id: number) => request<OfferingTag>('/api/v1/workspace/offering-tags', { method: 'POST', body: { offering_id, tag_id } }),
+  removeOfferingTag: (id: number) => request<void>(`/api/v1/workspace/offering-tags/${id}`, { method: 'DELETE' }),
+
+  savedOfferings: (q?: string) => request<{ items: SavedOffering[]; total: number }>(`/api/v1/workspace/saved-offerings${qs({ q })}`),
+
+  apiConfigs: () => request<ApiConfig[]>('/api/v1/workspace/api-configs'),
+  createApiConfig: (body: Partial<ApiConfig> & { provider_name: string }) => request<ApiConfig>('/api/v1/workspace/api-configs', { method: 'POST', body }),
+  updateApiConfig: (id: number, body: Partial<ApiConfig>) => request<ApiConfig>(`/api/v1/workspace/api-configs/${id}`, { method: 'PATCH', body }),
+  deleteApiConfig: (id: number) => request<void>(`/api/v1/workspace/api-configs/${id}`, { method: 'DELETE' }),
+}

@@ -5,12 +5,12 @@ Eight progressive versions. Only the currently requested version is implemented.
 | Version | Scope | Status |
 | --- | --- | --- |
 | V1 | AI API & Model Directory: relational catalog, provenance, search/filter, Swagger, local admin CLI | Implemented |
-| V2 | Authentication and protected administrative API (replacing/extending local CLI writes) | Planned |
-| V3 | Project workspaces, shortlists, comparison and selection workflows | Planned |
+| V2 | Personal workspace, React/TS/Vite UI, authentication/roles, collections, bookmarks, notes, non-secret API config library | Implemented |
+| V3 | Project recommendations and guided selection workflows | Planned |
 | V4 | Evaluation framework, deterministic scoring and cost estimation | Planned |
 | V5 | Local model execution guidance and hardware compatibility | Planned |
 | V6 | Document/API import pipelines with untrusted-content safeguards | Planned |
 | V7 | Optional interchangeable AI adapters for assisted discovery | Planned |
-| V8 | Frontend application and full user-facing experience | Planned |
+| V8 | Final polished full user-facing experience | Planned |
 
 Details for future versions will be specified when each version is requested.

@@ -122,6 +122,8 @@ def offering_query(
     q: Optional[str] = None,
     model_name: Optional[str] = None,
     provider_name: Optional[str] = None,
+    model_id: Optional[int] = None,
+    provider_id: Optional[int] = None,
     category: Optional[list[str]] = None,
     deployment_type: Optional[DeploymentType] = None,
     free_tier: Optional[bool] = None,
@@ -151,6 +153,14 @@ def offering_query(
         stmt = stmt.where(_ilike_contains(Model.name, model_name))
     if provider_name:
         stmt = stmt.where(_ilike_contains(Provider.name, provider_name))
+    if model_id is not None:
+        stmt = stmt.where(Offering.model_id == model_id)
+    if provider_id is not None:
+        stmt = stmt.where(Offering.provider_id == provider_id)
+    if model_id is not None:
+        stmt = stmt.where(Offering.model_id == model_id)
+    if provider_id is not None:
+        stmt = stmt.where(Offering.provider_id == provider_id)
     if category:
         stmt = stmt.where(Model.categories.any(Category.slug.in_(category)))
     if deployment_type:

@@ -6,10 +6,13 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app import __version__
+from app.admin.routers import router as admin_router
+from app.auth.routers import router as auth_router
 from app.catalog.routers import router as catalog_router
 from app.core.config import get_settings
 from app.core.errors import APIError, register_exception_handlers
 from app.db.session import get_engine
+from app.workspace.routers import router as workspace_router
 
 settings = get_settings()
 
@@ -17,8 +20,8 @@ app = FastAPI(
     title=settings.app_name,
     version=__version__,
     description=(
-        "AI API & Model Directory. Read-only public REST API; catalog writes are performed "
-        "exclusively through local management commands."
+        "AI API & Model Directory. Public read endpoints for the catalog, plus authenticated "
+        "personal workspace endpoints. Catalog write operations are not exposed as public endpoints."
     ),
     docs_url="/docs",
     redoc_url="/redoc",
@@ -29,12 +32,15 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
     allow_credentials=False,
-    allow_methods=["GET", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
 
 register_exception_handlers(app)
 app.include_router(catalog_router)
+app.include_router(auth_router)
+app.include_router(workspace_router)
+app.include_router(admin_router)
 
 
 @app.get("/api/v1/health", tags=["health"], summary="Check API and PostgreSQL connectivity")

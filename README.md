@@ -1,16 +1,18 @@
-# ModelAtlas — V1: AI API & Model Directory
+# ModelAtlas — V2: Personal Workspace and User Interface
 
 ModelAtlas helps developers discover, organize, compare, evaluate, select and combine AI APIs and
 local models according to their project requirements. It is designed for students, independent
 developers and engineers with limited budgets, and requires **no paid AI API key** to run.
 
-Version 1 delivers a relational catalog backend with provenance, search, filtering and Swagger
-documentation. There is no frontend application yet (planned for a later version).
+Version 2 adds a React + TypeScript + Vite frontend, user registration/login/logout, admin roles,
+private collections, bookmarks, notes, custom tags and a non-secret API configuration library.
+All V1 catalog behavior, data and API contracts are preserved.
 
 ## Requirements
 
 - Python 3.12+ (3.10+ also supported)
-- PostgreSQL 14+ (V1 has been verified on PostgreSQL 17.4)
+- PostgreSQL 14+ (verified on PostgreSQL 17.4)
+- Node.js 20+ and npm (for the frontend)
 - pip
 
 ## Installation on Windows (PowerShell)
@@ -23,11 +25,13 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Edit `.env` and set `DATABASE_URL` to your local PostgreSQL database:
+Edit `.env` and set `DATABASE_URL`, `TEST_DATABASE_URL` and a long random `SECRET_KEY`:
 
 ```dotenv
 DATABASE_URL=postgresql+psycopg://modelatlas:modelatlas@localhost:5432/modelatlas
 TEST_DATABASE_URL=postgresql+psycopg://modelatlas:modelatlas@localhost:5432/modelatlas_test
+SECRET_KEY=change-me-in-env
+CORS_ORIGINS=http://localhost:8000,http://127.0.0.1:8000,http://localhost:5173,http://127.0.0.1:5173
 ```
 
 Create the role and databases once with `psql`:
@@ -38,107 +42,89 @@ psql -U postgres -c "CREATE DATABASE modelatlas OWNER modelatlas;"
 psql -U postgres -c "CREATE DATABASE modelatlas_test OWNER modelatlas;"
 ```
 
-## Database migrations
+Migrate, seed and start the backend:
 
 ```powershell
 alembic upgrade head
 alembic check
-```
-
-## Seed the catalog
-
-```powershell
 python -m app.cli seed
-```
-
-The seed is idempotent: it records official-source-backed providers, models, offerings, 12 AI
-categories and provenance snapshots. Unknown values are left `NULL` rather than filled with `0`
-or `false`. Re-running the command does not overwrite edits or delete user data.
-
-## Run the API
-
-```powershell
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-- Swagger UI: http://127.0.0.1:8000/docs
-- ReDoc: http://127.0.0.1:8000/redoc
-- OpenAPI schema: http://127.0.0.1:8000/openapi.json
-- Health: http://127.0.0.1:8000/api/v1/health
-
-## Public read endpoints (`/api/v1`)
-
-| Endpoint | Description |
-| --- | --- |
-| `GET /api/v1/health` | API and database connectivity check |
-| `GET /api/v1/categories` | The 12 AI category definitions |
-| `GET /api/v1/providers` | Search/filter providers; `GET /api/v1/providers/{id}` for detail + snapshots |
-| `GET /api/v1/models` | Search/filter models; `GET /api/v1/models/{id}` for detail + snapshots |
-| `GET /api/v1/offerings` | Search/filter provider-model offerings; `GET /api/v1/offerings/{id}` for detail + snapshots |
-
-All list endpoints support `page` (≥1), `page_size` (1–100), `sort_by` and `sort_order`
-(`asc`/`desc`) and return `{items, total, page, page_size, pages}`. Errors use a consistent
-`{"error": {"code", "message", "details"}}` envelope.
-
-Example combined search:
-
-```text
-GET /api/v1/offerings?category=coding,reasoning&deployment_type=cloud&free_tier=true&open_weight=true&context_window_min=64000&max_input_price=1.00&tool_calling=true&sort_by=input_price&sort_order=asc
-```
-
-Free API tiers, temporary trials, free credits and local execution are distinct
-`free_tier_type` values; `free_tier=true` refers to a free API tier and can be combined with
-`free_tier_type` to distinguish them precisely.
-
-## Administrative writes (local CLI only)
-
-V1 exposes **no public write endpoints**. Catalog changes are performed locally through Typer
-commands, which keeps unauthenticated writes impossible before authentication exists:
+Start the frontend in a second PowerShell window:
 
 ```powershell
-python -m app.cli provider create --name "Example Cloud" --authentication-type api_key
-python -m app.cli model create --name "Example Tiny" --developer "Example Labs" --categories large_language_models --open-weight
-python -m app.cli offering create --provider-id 1 --model-id 1 --deployment-type cloud --input-price 0.10 --output-price 0.20 --pricing-unit per_1M_tokens --currency USD
-python -m app.cli provenance source-create --name "Official Docs" --url "https://example.com/docs" --source-type official_docs
-python -m app.cli provenance snapshot-create --entity-type offering --entity-id 1 --source-id 1 --verification-status verified --payload '{"context_window": 8192}'
-python -m app.cli provider delete 1 --yes
+cd C:\Users\amira\OneDrive\Bureau\ModelAtlas\frontend
+npm install
+npm run dev
 ```
 
-Run `python -m app.cli --help` and `<command> --help` for all options.
+Open http://127.0.0.1:5173. Vite proxies `/api` to `http://127.0.0.1:8000`, so no CORS
+changes are required for local development. Swagger docs remain available at
+http://127.0.0.1:8000/docs.
+
+### Optional: create an administrator account
+
+```powershell
+python -m app.cli user create-admin --email admin@example.com
+```
+
+The command prompts for the password (hidden) and never logs it. Admin accounts can also use
+authenticated `/api/v1/admin/*` catalog write endpoints; regular users receive 403 and
+unauthenticated requests receive 401. Local CLI writes remain available.
 
 ## Tests
 
 ```powershell
-# Against PostgreSQL when TEST_DATABASE_URL is configured in .env;
-# otherwise an isolated temporary SQLite database is used.
+# Backend (PostgreSQL via TEST_DATABASE_URL, or temporary SQLite fallback)
 python -m pytest -q
+
+# Frontend
+cd frontend
+npm install
+npm run test
+npm run build
 ```
 
-The test suite covers relationships, migrations (upgrade/downgrade/check), local CRUD,
-search and combined filters, pagination, sorting, invalid requests, unknown metadata,
-seeded provenance, and public write protection.
+## API overview
 
-## Project layout
+Public read-only catalog endpoints (unchanged from V1, `/api/v1` prefix):
 
-```text
-app/
-  core/       config, enums, slug helpers, error envelopes, pagination
-  db/         SQLAlchemy models, base types, engine/session
-  catalog/    Pydantic schemas, repositories, services, public routers, seed system
-  cli.py      local management CLI (protected writes)
-  main.py     FastAPI app and health endpoint
-alembic/      versioned migrations
-tests/        pytest suite and synthetic fixtures
-docs/         architecture, roadmap, ADRs
-```
+- `/health`, `/categories`, `/providers`, `/providers/{id}`, `/models`, `/models/{id}`,
+  `/offerings`, `/offerings/{id}`.
+- Combined search/filter supports q, model/provider name or id, category, capability, modality,
+  deployment type, free tier/type, open weight, license, context window, language, price ceilings,
+  tool-calling, structured output, availability, sorting and pagination.
+- Unknown metadata is `null` — never `0` or `false` unless officially documented.
 
-See [docs/architecture.md](docs/architecture.md), [docs/roadmap.md](docs/roadmap.md),
-[docs/adr/](docs/adr/), [CHANGELOG.md](CHANGELOG.md) and [AGENTS.md](AGENTS.md).
+Authentication (`/api/v1/auth`):
 
-## Known V1 limitations
+- `POST /register` (unique email, password >= 10 chars, PBKDF2-HMAC-SHA256 hash)
+- `POST /login` (returns expiring bearer token)
+- `GET /me`, `PATCH /me`, `POST /logout`
 
-- No authentication, user accounts, dashboards or frontend UI yet.
-- Search uses substring matching in SQL plus in-memory JSON-array matching; suitable for the
-  initial catalog scale, but full-text ranking/indexing is deferred.
-- Seed data reflects official documentation observed on 2026-12-31; provider prices and model
-  availability can change, so provenance snapshots should be refreshed regularly.
+Personal workspace (`/api/v1/workspace`, requires bearer token, per-user ownership enforced):
+
+- `/collections`, `/collections/{id}`, `/collections/{id}/items`, `/collections/{id}/items/{offering_id}`
+- `/bookmarks`, `/bookmarks/{offering_id}`
+- `/notes`, `/notes/{id}`
+- `/tags`, `/tags/{id}`, `/offering-tags`, `/offering-tags/{id}`
+- `/saved-offerings?q=...`
+- `/api-configs`, `/api-configs/{id}` — **non-secret metadata only**; never store real API keys.
+
+Authenticated admin catalog writes (`/api/v1/admin`, `role=admin` required):
+
+- CRUD for `/providers`, `/models`, `/offerings`, plus `/sources` and `/snapshots`.
+
+## Frontend pages
+
+Discovery dashboard, provider directory and detail, model directory and detail (including offering
+comparison), offering detail, login, registration, personal workspace, collections, bookmarks,
+private notes and account settings. Navigation only shows links for implemented pages, and
+authenticated pages redirect to `/login` when no valid token exists.
+
+## Security notes
+
+See `docs/adr/0004-auth-and-workspace-v2.md` for the authentication strategy and trade-offs, and
+`docs/credential-vault-design.md` for the future encrypted credential vault design (not
+implemented). No secrets are committed to Git. The app does not make paid AI API calls.

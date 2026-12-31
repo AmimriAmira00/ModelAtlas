@@ -13,7 +13,10 @@ from sqlalchemy import Engine, create_engine, delete, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
-from app.db.models import Category, Model, Offering, Provider, Snapshot, Source, model_categories
+from app.db.models import (
+    ApiConfiguration, Bookmark, Category, Collection, CollectionItem, Model, Note,
+    Offering, OfferingTag, Provider, Snapshot, Source, User, UserTag, model_categories,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -26,7 +29,11 @@ def _alembic_config(url: str) -> Config:
 
 
 def _clear_data(session: Session) -> None:
-    for table in (Snapshot, model_categories, Offering, Model, Provider, Source, Category):
+    # child tables first
+    for table in (
+        OfferingTag, UserTag, Note, Bookmark, CollectionItem, Collection, ApiConfiguration,
+        Snapshot, model_categories, Offering, Model, Provider, Source, Category, User,
+    ):
         session.execute(delete(table))
     session.commit()
 

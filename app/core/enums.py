@@ -56,6 +56,11 @@ class SnapshotEntityType(StrEnum):
     OFFERING = "offering"
 
 
+class UserRole(StrEnum):
+    USER = "user"
+    ADMIN = "admin"
+
+
 class CategorySlug(StrEnum):
     LARGE_LANGUAGE_MODELS = "large_language_models"
     EMBEDDINGS = "embeddings"

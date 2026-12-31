@@ -349,6 +349,8 @@ class OfferingFilter:
     q: Optional[str] = None
     model_name: Optional[str] = None
     provider_name: Optional[str] = None
+    model_id: Optional[int] = None
+    provider_id: Optional[int] = None
     category: Optional[list[str]] = None
     capability: Optional[list[str]] = None
     modality: Optional[list[str]] = None
@@ -454,6 +456,8 @@ def list_offerings(session: Session, filters: OfferingFilter) -> dict[str, Any]:
         q=filters.q,
         model_name=filters.model_name,
         provider_name=filters.provider_name,
+        model_id=filters.model_id,
+        provider_id=filters.provider_id,
         category=filters.category,
         deployment_type=filters.deployment_type,
         free_tier=filters.free_tier,

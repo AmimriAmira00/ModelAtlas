@@ -1,0 +1,39 @@
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { Layout } from './components/Layout'
+import { ProtectedRoute } from './components/ProtectedRoute'
+import { DashboardPage } from './pages/DashboardPage'
+import { ProvidersPage } from './pages/ProvidersPage'
+import { ProviderDetailPage } from './pages/ProviderDetailPage'
+import { ModelsPage } from './pages/ModelsPage'
+import { ModelDetailPage } from './pages/ModelDetailPage'
+import { OfferingDetailPage } from './pages/OfferingDetailPage'
+import { LoginPage } from './pages/LoginPage'
+import { RegisterPage } from './pages/RegisterPage'
+import { WorkspacePage } from './pages/WorkspacePage'
+import { CollectionsPage } from './pages/CollectionsPage'
+import { BookmarksPage } from './pages/BookmarksPage'
+import { NotesPage } from './pages/NotesPage'
+import { SettingsPage } from './pages/SettingsPage'
+
+export function App() {
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route path="/" element={<DashboardPage />} />
+        <Route path="/providers" element={<ProvidersPage />} />
+        <Route path="/providers/:id" element={<ProviderDetailPage />} />
+        <Route path="/models" element={<ModelsPage />} />
+        <Route path="/models/:id" element={<ModelDetailPage />} />
+        <Route path="/offerings/:id" element={<OfferingDetailPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/workspace" element={<ProtectedRoute><WorkspacePage /></ProtectedRoute>} />
+        <Route path="/collections" element={<ProtectedRoute><CollectionsPage /></ProtectedRoute>} />
+        <Route path="/bookmarks" element={<ProtectedRoute><BookmarksPage /></ProtectedRoute>} />
+        <Route path="/notes" element={<ProtectedRoute><NotesPage /></ProtectedRoute>} />
+        <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  )
+}

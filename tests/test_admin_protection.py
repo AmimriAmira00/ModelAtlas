@@ -31,8 +31,12 @@ def test_public_write_methods_are_blocked(
     assert response.json()["error"]["code"] == "method_not_allowed"
 
 
-def test_openapi_contains_no_write_or_auth_endpoints(client: TestClient) -> None:
+def test_openapi_contains_no_public_catalog_write_endpoints(client: TestClient) -> None:
     spec = client.get("/openapi.json").json()
     write_methods = {"post", "put", "patch", "delete"}
     for path, operations in spec["paths"].items():
+        # Auth/workspace endpoints are intentionally writable for authenticated users.
+        # The public catalog surface must remain read-only.
+        if path.startswith(("/api/v1/auth", "/api/v1/workspace", "/api/v1/admin")):
+            continue
         assert not (set(operations.keys()) & write_methods), path

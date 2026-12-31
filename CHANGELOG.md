@@ -2,6 +2,30 @@
 
 All notable changes to ModelAtlas are documented here.
 
+## [2.0.0] - 2026-12-31
+
+### Added
+
+- React + TypeScript + Vite frontend with persistent sidebar, global search, light/dark themes,
+  responsive layout, reusable cards, loading/empty/error states and accessible forms.
+- Pages: discovery dashboard, provider/model directories and details, offering detail with
+  offering comparison, login, registration, personal workspace, collections, bookmarks,
+  private notes and account settings.
+- Authentication: unique emails, PBKDF2-HMAC-SHA256 password hashing, expiring HMAC-signed bearer
+  tokens, protected routes, `user`/`admin` roles, admin catalog write endpoints and CLI
+  `user create-admin`. See `docs/adr/0004-auth-and-workspace-v2.md`.
+- Personal workspace data isolated by user: collections, multi-collection offering membership,
+  bookmarks, notes, custom tags, saved-offering search and non-secret API configuration library.
+- Credential vault design document (`docs/credential-vault-design.md`); no real secrets stored.
+- Alembic migration `c1d2e3f4a5b6` adding `users`, `collections`, `collection_items`,
+  `bookmarks`, `notes`, `user_tags`, `offering_tags` and `api_configurations`.
+- Backend integration tests and Vitest frontend/API integration tests.
+
+### Preserved
+
+- All V1 catalog tables, official-source seed, provenance snapshots, search/filtering, pagination,
+  error envelope and local CLI management commands.
+
 ## [1.0.0] - 2026-12-31
 
 ### Added

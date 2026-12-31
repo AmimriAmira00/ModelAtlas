@@ -32,17 +32,21 @@ from app.core.enums import (
     VerificationStatus,
 )
 from app.core.errors import APIError
+from app.core.security import hash_password
+from app.db.models.user import User
 from app.db.session import get_session_factory
 
-app = typer.Typer(help="ModelAtlas local catalog management commands.")
+app = typer.Typer(help="ModelAtlas local catalog and account management commands.")
 provider_app = typer.Typer(help="Manage providers.")
 model_app = typer.Typer(help="Manage models.")
 offering_app = typer.Typer(help="Manage offerings.")
 provenance_app = typer.Typer(help="Manage sources and snapshots.")
+user_app = typer.Typer(help="Manage local accounts.")
 app.add_typer(provider_app, name="provider")
 app.add_typer(model_app, name="model")
 app.add_typer(offering_app, name="offering")
 app.add_typer(provenance_app, name="provenance")
+app.add_typer(user_app, name="user")
 
 
 def _csv(value: Optional[str]) -> Optional[list[str]]:
@@ -356,6 +360,31 @@ def provenance_list(entity_type: SnapshotEntityType = typer.Option(...), entity_
         services.serialize_snapshot(s).model_dump()
         for s in repo.snapshots_for_entity(session, entity_type, entity_id)
     ])
+
+
+@user_app.command("create-admin")
+def create_admin(
+    email: str = typer.Option(...),
+    password: str = typer.Option(..., prompt=True, hide_input=True, confirmation_prompt=True),
+    display_name: Optional[str] = typer.Option(None),
+) -> None:
+    """Create an administrator account locally (password is never logged)."""
+    normalized = email.strip().lower()
+    def _create(session):
+        existing = session.query(User).filter(User.email == normalized).first()
+        if existing:
+            raise typer.BadParameter("An account with this email already exists.")
+        user = User(
+            email=normalized,
+            password_hash=hash_password(password),
+            display_name=display_name,
+            role="admin",
+            is_active=True,
+        )
+        session.add(user)
+        session.commit()
+        return {"id": user.id, "email": user.email, "role": user.role.value if hasattr(user.role, "value") else user.role}
+    _run(_create)
 
 
 if __name__ == "__main__":

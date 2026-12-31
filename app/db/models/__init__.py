@@ -6,6 +6,8 @@ from app.db.models.offering import Offering
 from app.db.models.provider import Provider
 from app.db.models.snapshot import Snapshot
 from app.db.models.source import Source
+from app.db.models.user import User
+from app.db.models.workspace import ApiConfiguration, Bookmark, Collection, CollectionItem, Note, OfferingTag, UserTag
 
 __all__ = [
     "Base",
@@ -15,6 +17,14 @@ __all__ = [
     "Provider",
     "Snapshot",
     "Source",
+    "User",
+    "Collection",
+    "CollectionItem",
+    "Bookmark",
+    "Note",
+    "UserTag",
+    "OfferingTag",
+    "ApiConfiguration",
     "model_categories",
 ]
 

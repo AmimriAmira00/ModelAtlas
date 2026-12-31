@@ -1,86 +1,102 @@
-# Architecture (V1)
+# Architecture (V2)
 
 ## Overview
 
-ModelAtlas V1 is a single FastAPI application backed by PostgreSQL. It separates business
-logic, persistence, API routing and local administrative commands:
+ModelAtlas V2 is a single FastAPI application backed by PostgreSQL plus a React/TypeScript/Vite
+single-page frontend. Domain logic is separated from persistence and HTTP routing:
 
 ```text
-Client (Swagger / HTTP) ──▶ app/main.py ──▶ app/catalog/routers.py
-                                              │  (query params, pagination)
-                                              ▼
-                                       app/catalog/services.py
-                                        │            │
-                                        ▼            ▼
-                             app/catalog/repositories.py   app/catalog/schemas.py
-                                        │
-                                        ▼
-                             app/db/models/*  ──▶ PostgreSQL (Alembic)
+Browser (React SPA) ──HTTP /api/v1──> app/main.py
+                                       │
+        ┌──────────────────────────────┼──────────────────────────────┐
+        ▼                              ▼                              ▼
+ app/catalog/routers.py         app/auth/routers.py            app/workspace/routers.py
+ (public GET)                   (register/login/me)            (bearer-protected personal data)
+        │                              │                              │
+        └──────────────┬───────────────┴──────────────┬───────────────┘
+                       ▼                              ▼
+               domain services                  auth.deps / admin.deps
+        ┌──────────────┼───────────────┐
+        ▼              ▼               ▼
+ app/catalog/*   app/auth/service.py  app/workspace/routers.py
+        └──────────────┴───────────────┘
+                       ▼
+             app/db/models/* ──> PostgreSQL (Alembic)
 
-Local admin operator ──▶ app/cli.py ──▶ app/catalog/services.py ──▶ PostgreSQL
+app/admin/routers.py (admin role + get_current_admin) ──> app/catalog/services.py
+Local operator ──> app/cli.py ──> app/catalog/services.py / account creation
 ```
 
 ## Data model
 
-- **Provider** (`providers`): organization or local runtime, authentication type, URLs, unique slug.
-- **Model** (`models`): distinct AI model with modalities, capabilities, license,
-  `is_open_weight` (nullable), unique deterministic slug. A model is independent of providers.
-- **Offering** (`offerings`): a concrete provider + model + version + deployment combination.
-  Holds context window, languages, prices and pricing unit/currency, free-tier classification,
-  rate limits, tool-calling, structured output, availability and verification time.
-- **Category** (`categories`) + `model_categories` association: 12 canonical AI categories;
-  models may belong to multiple categories.
-- **Source** (`sources`): official documentation/pricing URL, type, retrieval time and
-  verification status; unique URL.
-- **Snapshot** (`snapshots`): polymorphic observation (`entity_type`, `entity_id`) recording a
-  JSON payload, `observed_at`, `verification_status`, notes and an optional FK to `Source`.
+### Catalog (V1, preserved)
+- **Provider**, **Model**, **Offering**, **Category** + `model_categories`, **Source**, **Snapshot**.
+- All uncertain fields are nullable; `NULL` always means unknown.
 
-All descriptive and quantitative fields that may be unknown are nullable. `NULL` is the single
-representation of "unknown"; `0` is only stored when an official source explicitly documents
-zero cost, and `false` is only stored when a capability or availability is explicitly denied.
+### Accounts and personal workspace (V2, migration `c1d2e3f4a5b6`)
+- **User**: unique normalized email, PBKDF2 password hash, display name, `user_role`
+  (`user`/`admin`), active flag.
+- **Collection** + **CollectionItem**: private named collections; unique `(user_id, name)` and
+  `(collection_id, offering_id)`; an offering may be saved in many collections.
+- **Bookmark**: unique `(user_id, offering_id)`.
+- **Note**: private text notes optionally attached to an `offering_id` (`ON DELETE SET NULL`).
+- **UserTag** + **OfferingTag**: private custom tags with unique names per user and unique
+  user/offering/tag links.
+- **ApiConfiguration**: private non-secret metadata (provider, model, endpoint, docs URL,
+  env var name, notes). No secrets are stored in V2.
 
-## Layering and responsibilities
+## Authentication and authorization
 
-- `app/core`: `Settings` (pydantic-settings), controlled vocabularies (`StrEnum`), deterministic
-  slugs, consistent error envelope and pagination helpers.
-- `app/db`: declarative `Base`, portable `JSON`/`JSONB` and VARCHAR+CHECK enum column helpers,
-  engine/session factories and FastAPI `get_db` dependency.
-- `app/catalog/schemas.py`: Pydantic v2 input validation (`extra="forbid"`, URL and numeric
-  constraints) and output DTOs.
-- `app/catalog/repositories.py`: SQLAlchemy queries, joins and persistence only.
-- `app/catalog/services.py`: CRUD rules, uniqueness checks, sorting, JSON-array filtering,
-  serialization and provenance lookup.
-- `app/catalog/routers.py`: public read-only HTTP surface.
-- `app/catalog/seed.py`: declarative specs (`SOURCES`, `PROVIDERS`, `MODELS`, `OFFERINGS`) and
-  idempotent upsert that preserves user edits and never deletes data.
-- `app/cli.py`: local Typer commands for all catalog writes, including sources and snapshots.
+- Password hashing: `pbkdf2_sha256$390000$salt$digest` with random 16-byte salt and constant-time
+  comparison; versioned format allows future rehash-on-login.
+- Access tokens: HMAC-SHA256 signed base64url payload with `sub`, `role`, `iat`, `exp`, `type`.
+  `SECRET_KEY` from env; default expiry 7 days (`ACCESS_TOKEN_EXPIRE_MINUTES`).
+- `get_current_user` verifies signature/expiry and loads an active user. `get_current_admin`
+  additionally requires `UserRole.ADMIN`.
+- Every workspace query filters by `user.id` and ownership helpers return 404 for foreign IDs,
+  preventing existence disclosure.
+- Public catalog routes remain GET-only. Administrative catalog writes are only possible via
+  local CLI or `/api/v1/admin/*` with an admin token.
+- Full security trade-offs are documented in `docs/adr/0004-auth-and-workspace-v2.md`.
+
+## Frontend architecture
+
+- `frontend/src/api/client.ts`: typed fetch wrapper, query serialization, bearer token handling
+  and structured error messages; `types.ts` defines API DTOs.
+- `frontend/src/auth/AuthContext.tsx`: session bootstrap via `/auth/me`, login/register/logout.
+- `frontend/src/components/`: persistent sidebar/topbar layout, `ProtectedRoute`, shared
+  `Loading`/`Empty`/`ErrorBox`/`Unknown`/`BoolBadge` indicators.
+- `frontend/src/pages/`: one component per implemented route; all catalog data comes from the
+  backend API, never hardcoded mock data.
+- `vite.config.ts` proxies `/api` to `127.0.0.1:8000` for local development.
 
 ## API conventions
 
-- Prefix: `/api/v1`.
-- List responses: `{items, total, page, page_size, pages}`.
-- Detail responses include a `snapshots` array with `source_name` and `source_url`.
-- Errors: `{"error": {"code", "message", "details"}}`; 404 for missing entities, 405 for
-  unsupported methods, 409 for uniqueness conflicts, 422 for validation failures, 503 if the
-  database is unreachable.
-- CORS allows only the origins listed in `CORS_ORIGINS` and only GET/OPTIONS methods.
+- Prefix: `/api/v1`; list responses: `{items, total, page, page_size, pages}`.
+- Errors: `{"error": {"code", "message", "details"}}`; 401 unauthenticated, 403 forbidden,
+  404 not found, 405 method not allowed, 409 conflict, 422 validation failure, 503 DB unreachable.
+- CORS allows origins from `CORS_ORIGINS` with GET/POST/PUT/PATCH/DELETE/OPTIONS and
+  `Authorization`/`Content-Type` headers; `allow_credentials=False` (bearer tokens in headers).
 
 ## Database types and migrations
 
-Alembic maintains a single initial migration. String enums use `Enum(..., native_enum=False)`
-with CHECK constraints and lowercase values; JSON columns use `JSONB` on PostgreSQL and plain
-`JSON` on SQLite (test fallback). Timestamps are timezone-aware with `CURRENT_TIMESTAMP`
-defaults. This keeps migrations portable while targeting PostgreSQL for real deployments.
+Portable helpers keep migrations working on PostgreSQL 17.4 and SQLite test fallback:
+`Enum(..., native_enum=False)` + CHECK constraints, `JSON().with_variant(JSONB(), "postgresql")`,
+timezone-aware timestamps with `CURRENT_TIMESTAMP` defaults. Migrations:
+`b6c00634879d` (V1 catalog) → `c1d2e3f4a5b6` (V2 users/workspace).
 
 ## Security posture
 
-No API keys, passwords or secrets are embedded in source or seed data. `.env` is gitignored;
-`.env.example` contains only local database settings. Imported/external content is treated as
-untrusted data and never executed. ModelAtlas does not make paid API calls.
+No API keys, passwords or secrets in source or seed data; `.env` gitignored; secrets never logged
+or returned in API responses. Imported/external content is untrusted and never executed.
+ModelAtlas does not make paid API calls. Real credential storage is deferred until the vault
+design (`docs/credential-vault-design.md`) is reviewed and approved.
 
 ## Testing strategy
 
-`tests/conftest.py` runs Alembic migrations on an isolated database: `TEST_DATABASE_URL`
-(PostgreSQL) when set, otherwise a temporary SQLite file. Synthetic fixtures live only in
-`tests/fixtures.py` and never enter the production seed. The CLI is validated indirectly via
-service CRUD tests, and OpenAPI inspection verifies that no write endpoints exist.
+- Backend: `tests/conftest.py` migrates an isolated PostgreSQL (`TEST_DATABASE_URL`) or
+  temporary SQLite database; synthetic fixtures only in `tests/fixtures.py`. Covers catalog
+  relationships, migrations, CRUD, search/filters, pagination, unknown metadata, admin
+  protection, authentication, token expiry, workspace CRUD and cross-user isolation.
+- Frontend: Vitest + Testing Library (`frontend/src/test/`) covers routing/protected redirects,
+  token storage and real API-client HTTP integration with mocked fetch.
