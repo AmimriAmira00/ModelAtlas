@@ -18,6 +18,7 @@ def test_upgrade_downgrade_upgrade_cycle(fresh_migrated_engine: Engine) -> None:
 
     inspector = inspect(fresh_migrated_engine)
     tables = set(inspector.get_table_names())
+    assert {"workflows", "workflow_versions", "workflow_nodes", "workflow_edges"} <= tables
     assert {"providers", "models", "offerings", "categories", "model_categories", "sources", "snapshots"} <= tables
 
     offering_columns = {c["name"] for c in inspector.get_columns("offerings")}

@@ -1,14 +1,15 @@
-# Architecture (V5)
+# Architecture (V6)
 
 ## Overview
 
-ModelAtlas V5 remains a modular FastAPI application backed by PostgreSQL plus a
+ModelAtlas V6 remains a modular FastAPI application backed by PostgreSQL plus a
 React/TypeScript/Vite single-page frontend. V5 adds a separately operated benchmark worker.
 Community submissions are stored separately from verified catalog facts:
 
 ```text
 Browser (React SPA) ──HTTP /api/v1──> app/main.py
                                         ├── catalog/auth/workspace/projects/community routers
+                                        ├── workflows → planner → snapshots and reports
                                         └── app/benchmarks/routers.py ──> PostgreSQL job queue
                                                                               │
                                                         python -m app.benchmarks.worker
@@ -165,6 +166,51 @@ write catalog facts.
    values, raw generations, project identifiers and credentials are excluded; contributions enter
    the existing moderation queue.
 
+## Workflow architect (V6)
+
+- `app/workflows/service.py` resolves an owned, confirmed V3 profile or extracts constraints
+  from a description. `templates.py` recognizes a bounded English task vocabulary and retains
+  simple requests as one step. `graph.py` validates both generated and manually authored graphs.
+  Profiles are authoritative for structured constraints. Review extracted assumptions and
+  adjust templates for ambiguous language, ordering or missing responsibilities.
+- Steps expose a named input and output type (`text`, `json`, `audio`, `image`, `video`,
+  `document`, `vector`). Each incoming dependency must match; add an explicit transformation
+  for changes of type. These contracts check type identity, not arbitrary JSON Schema subtyping.
+  All references must exist and edges must be unique. Python `TopologicalSorter` rejects cycles.
+  Independent roots run conceptually in parallel. Human and deterministic steps carry explicit
+  contracts and no model assignments. Approval, dispatch, lookup and validation are design roles.
+- `planner.py` screens catalog availability, capability, modality, context, hardware and timeout,
+  then uses V3 `recommend` per model step. Graph-level constraints cover total budget, numeric
+  latency bounds and deployment mix. Explicit primary and fallback pins constrain every alternative.
+  Per-step V5 IDs go through the existing ownership, task, prompt, evaluator and dataset checks.
+  Without IDs, the newest catalog-matched, successful non-mock run among the 50 most recent
+  completed owner runs for that task supplies evidence. A task match alone cannot establish
+  dataset relevance. Run IDs and aggregate evidence are frozen; no prompts or cases are copied.
+- Candidate families: one offering reused across steps; distinct primary models; local processing;
+  combined local and cloud or a hybrid offering; and an unrestricted mix for manual designs.
+  Families may overlap. Bounded search retains high-scoring and low-cost partial assignments.
+  The comparison sums route-weighted V3 decision scores and deducts 0.05 per additional offering
+  as a maintenance preference. Cost or speed priority sorts by that estimate first. Quality and
+  uptime remain separate per-offering evidence. The engine does not infer joint accuracy.
+- Monthly cost sums V3 USD token costs per model call, weighted by reach probability, with
+  retry allowance and one shared infrastructure amount. Explicit self-hosted local execution
+  has no API fee; supply hardware, deterministic services and human costs as overhead.
+  Unsupported prices and missing latency propagate as unknown. A numeric budget or latency
+  bound excludes designs whose corresponding estimate is unknown. Estimates exclude queueing,
+  network overhead outside recorded times, free-tier quota modeling and contention.
+- Conditional outgoing edges with supplied probabilities are exclusive per source, sum to at
+  most one, and are independent across sources. Unused probability skips those branches.
+  Without weights every branch counts. Joins wait for all active parents. For each scenario
+  finish time = longest active parent finish + node duration. Weight scenario maxima by
+  probability; show the longest reachable path. One fallback adds its probability times
+  cost and duration (default probability one). Applying mean durations before parallel maxima
+  is an approximation. Limits: 32 steps, 96 edges and 256 route combinations.
+- `workflows` owns ordered `workflow_versions`; a version stores a complete report plus
+  `workflow_nodes` (specification and assignment JSON) and `workflow_edges` with composite
+  foreign keys to same-version endpoints. PostgreSQL locks the parent during version allocation.
+  Snapshots survive later catalog/profile changes. Exports use only the saved version.
+  The architecture decision is documented in [ADR 0008](adr/0008-workflow-architect.md).
+
 ## Frontend architecture
 
 - `frontend/src/api/client.ts`: typed fetch wrapper, query serialization, bearer token handling,
@@ -173,8 +219,7 @@ write catalog facts.
 - `frontend/src/components/`: persistent sidebar/topbar layout (with Projects, Benchmarks and Community navigation),
   `ProtectedRoute`, shared `Loading`/`Empty`/`ErrorBox`/`Unknown`/`BoolBadge` indicators.
 - `frontend/src/pages/`: V3 Projects pages, V4 Community and admin Moderation pages, V5 Benchmarks,
-  collection
-  publication controls; catalog/advisor/community data comes from the backend API, never mock data.
+  collection publication controls and a lazy-loaded React Flow workspace for V6.
 - `vite.config.ts` proxies `/api` to `127.0.0.1:8000` for local development.
 
 ## API conventions
@@ -194,7 +239,7 @@ timezone-aware timestamps with `CURRENT_TIMESTAMP` defaults. Migrations:
 `b6c00634879d` (V1 catalog) → `c1d2e3f4a5b6` (V2 users/workspace) →
 `d4e5f6a7b8c9` (V3 projects/advisor) → `e5f6a7b8c9d0` (candidate display fields) →
 `2ad0efdd17d2` (V4 community) → `ccf4d9aae09d` (benchmark definitions/runs/jobs/results) →
-`7f3cce0148cb` (benchmark evidence on recommendation candidates).
+`7f3cce0148cb` (benchmark evidence on recommendation candidates) → `52d744285190` (workflow snapshots).
 
 ## Security posture
 

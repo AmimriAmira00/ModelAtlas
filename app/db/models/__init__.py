@@ -16,6 +16,7 @@ from app.db.models.provider import Provider
 from app.db.models.snapshot import Snapshot
 from app.db.models.source import Source
 from app.db.models.user import User
+from app.db.models.workflows import Workflow, WorkflowVersion, WorkflowNode, WorkflowEdge
 from app.db.models.workspace import ApiConfiguration, Bookmark, Collection, CollectionItem, Note, OfferingTag, UserTag
 
 __all__ = [
@@ -57,6 +58,7 @@ __all__ = [
     "BenchmarkRun",
     "BenchmarkJob",
     "BenchmarkResult",
+    "Workflow", "WorkflowVersion", "WorkflowNode", "WorkflowEdge",
 ]
 
 from app.db.base import Base  # noqa: E402  (re-export for convenience)

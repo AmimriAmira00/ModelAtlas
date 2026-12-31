@@ -10,6 +10,7 @@ const nav = [
 ]
 const authNav = [
   { to: '/projects', label: 'Projects' },
+  { to: '/workflows', label: 'Workflow architect' },
   { to: '/benchmarks', label: 'Benchmarks' },
   { to: '/workspace', label: 'Workspace' },
   { to: '/collections', label: 'Collections' },

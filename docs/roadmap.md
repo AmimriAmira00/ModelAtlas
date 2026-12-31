@@ -9,7 +9,7 @@ Eight progressive versions. Only the currently requested version is implemented.
 | V3 | Intelligent Project Advisor: private projects, README/text import, clarifications, deterministic recommendations, cost estimation and comparison | Implemented |
 | V4 | Community and Knowledge Sharing: moderated discoveries, reviews, reports, public collection snapshots | Implemented |
 | V5 | Reproducible benchmark laboratory: safe evaluation, opt-in provider adapters, durable jobs, budget controls, comparable evidence and privacy-safe summaries | Implemented |
-| V6 | Local model execution guidance and hardware compatibility | Planned |
+| V6 | Intelligent Workflow Architect: private DAG editor, model assignment, architecture comparison, versioned reports and exports | Implemented |
 | V7 | Document/API import pipelines with untrusted-content safeguards | Planned |
 | V8 | Final polished full user-facing experience | Planned |
 

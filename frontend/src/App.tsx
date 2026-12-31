@@ -19,6 +19,8 @@ import { ProjectDetailPage } from './pages/ProjectDetailPage'
 import { CommunityPage } from './pages/CommunityPage'
 import { ModerationPage } from './pages/ModerationPage'
 import { BenchmarkPage } from './pages/BenchmarkPage'
+import { lazy, Suspense } from 'react'
+const WorkflowPage = lazy(() => import('./pages/WorkflowPage'))
 
 export function App() {
   return (
@@ -32,6 +34,7 @@ export function App() {
         <Route path="/offerings/:id" element={<OfferingDetailPage />} />
         <Route path="/community" element={<CommunityPage />} />
         <Route path="/benchmarks" element={<ProtectedRoute><BenchmarkPage /></ProtectedRoute>} />
+        <Route path="/workflows" element={<ProtectedRoute><Suspense fallback="Loading editor…"><WorkflowPage /></Suspense></ProtectedRoute>} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/projects" element={<ProtectedRoute><ProjectsPage /></ProtectedRoute>} />

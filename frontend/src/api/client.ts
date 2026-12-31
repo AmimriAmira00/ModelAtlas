@@ -16,7 +16,7 @@ export function setToken(token: string) { storage().setItem(TOKEN_KEY, token) }
 export function clearToken() { storage().removeItem(TOKEN_KEY) }
 
 type Opts = { method?: string; body?: unknown; token?: string | null }
-async function request<T>(path: string, opts: Opts = {}): Promise<T> {
+export async function request<T>(path: string, opts: Opts = {}): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   const token = opts.token ?? getToken()
   if (token) headers.Authorization = `Bearer ${token}`
@@ -25,6 +25,8 @@ async function request<T>(path: string, opts: Opts = {}): Promise<T> {
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
     const msg = data?.error?.message || data?.detail || `Request failed (${res.status})`
+    const detail = data?.error?.details?.[0]
+    if (path.startsWith('/api/v1/workflows') && detail?.field) throw new Error(`${detail.field}: ${detail.message}`)
     throw new Error(msg)
   }
   return data as T

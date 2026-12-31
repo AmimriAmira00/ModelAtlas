@@ -1,12 +1,12 @@
-# ModelAtlas — V5: Reproducible AI Benchmark Laboratory
+# ModelAtlas — V6: Intelligent Workflow Architect
 
 ModelAtlas helps developers discover, organize, compare, evaluate, select and combine AI APIs and
 local models according to their project requirements. It is designed for students, independent
 developers and engineers with limited budgets, and requires **no paid AI API key** to run.
 
-Version 5 adds reproducible, opt-in benchmarks with local and optional external model adapters,
-deterministic evaluations, durable jobs, spend/token/request controls, comparable recommendation
-evidence and moderated sanitized community summaries. V1–V4 behavior is preserved.
+Version 6 adds a private workflow editor and architecture recommendations. It builds on the
+catalog, workspace, project advisor, community and opt-in benchmark laboratory. Planning runs
+locally in the API with no provider calls, workflow execution or benchmark worker requirement.
 
 ## Requirements
 
@@ -67,6 +67,30 @@ Open http://127.0.0.1:5173. Vite proxies `/api` to `http://127.0.0.1:8000`, so n
 changes are required for local development. Swagger docs remain available at
 http://127.0.0.1:8000/docs.
 
+### V6 workflow architect
+
+For an existing V5 installation, keep your `.env` and data. Run `alembic upgrade head` from
+the project root and `npm ci` in `frontend` to install React Flow. Restart the API and frontend
+as above. If you explicitly set `APP_VERSION`, update it to `6.0.0`.
+
+1. Sign in and open **Workflow architect** (`/workflows`). Select a confirmed project profile
+   or enter **Transcribe audio, summarize the transcript, then request human approval**.
+2. Choose **Generate plan**. Review contracts and eligibility. Compare with **Summarize notes**
+   in a new workflow. A single model can cover several steps; a specialized design needs
+   distinct primary models. Unsupported families stay unavailable.
+3. Select a step to pin an offering, set a one-time fallback, enter a measured time assumption,
+   or specify private V5 run IDs. Drag handles to connect nodes or use **+ Dependency**.
+   Add a back edge and select **Recalculate** to check cycle rejection. Disconnect it to continue.
+4. Enter monthly traffic, token counts and infrastructure cost under **Usage and cost assumptions**.
+   Recalculate the edited graph. **Regenerate from pattern** replaces the diagram. Verify the
+   inferred constraints and use a confirmed profile for precise requirements.
+5. Select a feasible comparison row and **Save version**. Make a change, recalculate and save
+   again. Reopen version 1 under **Saved versions** and download Markdown, JSON or Mermaid.
+   Reports include private design text. Review before sharing and never enter credentials.
+
+The [architecture notes](docs/architecture.md#workflow-architect-v6) describe the ranking,
+estimation conventions and limits. The advisor provides design guidance only.
+
 ### V5 benchmark worker
 
 Start the API as above, then in another PowerShell window start the durable queue worker:
@@ -106,6 +130,30 @@ npm run build
 ```
 
 ## API overview
+
+Private workflow API (`/api/v1/workflows`, bearer token required):
+
+- `GET /api/v1/workflows` lists owned workflow IDs and latest version numbers, confirmed
+  profiles and available catalog references. `POST /plan` previews a design without saving.
+- `POST /api/v1/workflows` creates version 1. `POST /{id}/versions` appends a validated version.
+  Both accept the same draft as preview. Supply `objective` or `profile_id`, optional `template`,
+  `usage`, `architecture`, and optionally manual `nodes` and `edges`. Example:
+
+  ```json
+  {
+    "name": "Review queue",
+    "objective": "Classify requests and escalate uncertain answers",
+    "nodes": [
+      {"key": "classify", "name": "Classify", "capability": "text_classification"},
+      {"key": "review", "name": "Review", "kind": "human", "capability": "approval"}
+    ],
+    "edges": [{"source": "classify", "target": "review", "condition": "Uncertain", "probability": 0.15}]
+  }
+  ```
+
+- `GET /{id}/versions/{number}` returns a frozen report. Append `/export?format=json`,
+  `/export?format=markdown` or `/export?format=mermaid`. Text exports return `{content: ...}`.
+  There are no workflow execution endpoints.
 
 Public read-only catalog endpoints (unchanged from V1, `/api/v1` prefix):
 

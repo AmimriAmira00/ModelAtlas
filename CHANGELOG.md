@@ -2,6 +2,14 @@
 
 All notable changes to ModelAtlas are documented here.
 
+## [6.0.0] - 2027-01-01
+
+- Added the private workflow architect, deterministic decomposition, bounded DAG validation,
+  V3 node ranking, eligible V5 evidence, route and fallback estimates and architecture comparisons.
+- Added React Flow editing, version history, failure-handling guidance, validation tests and
+  saved Markdown, Mermaid and JSON exports. No execution service or autonomous agents.
+- Migration `52d744285190` adds workflows, versions, nodes and edges. Existing data is unchanged.
+
 ## [5.0.0] - 2026-12-31
 
 ### Added

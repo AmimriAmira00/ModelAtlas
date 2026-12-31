@@ -18,6 +18,7 @@ button { cursor: pointer; }
 .app { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
 .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 20px 16px; position: sticky; top: 0; height: 100vh; }
 .brand { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+.sidebar { overflow-y: auto; }
 .brand-sub { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
 .nav a { display: block; padding: 10px 12px; border-radius: 8px; color: var(--text); margin-bottom: 4px; }
 .nav a.active { background: var(--primary-2); color: var(--primary); font-weight: 600; }

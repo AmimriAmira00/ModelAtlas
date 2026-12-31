@@ -40,6 +40,7 @@ def test_openapi_contains_no_public_catalog_write_endpoints(client: TestClient) 
         if path.startswith((
             "/api/v1/auth", "/api/v1/workspace", "/api/v1/admin",
             "/api/v1/projects", "/api/v1/advisor", "/api/v1/community", "/api/v1/benchmarks",
+            "/api/v1/workflows",
         )):
             continue
         assert not (set(operations.keys()) & write_methods), path
