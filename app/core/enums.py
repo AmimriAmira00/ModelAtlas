@@ -61,6 +61,42 @@ class UserRole(StrEnum):
     ADMIN = "admin"
 
 
+class ProjectStatus(StrEnum):
+    ACTIVE = "active"
+    ARCHIVED = "archived"
+
+
+class RequirementOrigin(StrEnum):
+    EXPLICIT = "explicit"
+    INFERRED = "inferred"
+    USER = "user"
+    AI_ASSISTED = "ai_assisted"
+
+
+class RecommendationMode(StrEnum):
+    ZERO_API_BUDGET = "zero_api_budget"
+    BALANCED = "balanced"
+    QUALITY_FIRST = "quality_first"
+    SPEED_FIRST = "speed_first"
+    PRIVACY_FIRST = "privacy_first"
+    LOCAL_ONLY = "local_only"
+    HYBRID = "hybrid"
+    PRODUCTION_RELIABILITY = "production_reliability"
+
+
+class ScoringCriterion(StrEnum):
+    QUALITY = "quality"
+    COST = "cost"
+    LATENCY = "latency"
+    RELIABILITY = "reliability"
+    INTEGRATION_EFFORT = "integration_effort"
+
+
+SCORING_VERSION = "v3.0.0"
+EXTRACTION_VERSION = "deterministic-v3.0.0"
+CATALOG_SNAPSHOT_VERSION = "v3.0.0"
+
+
 class CategorySlug(StrEnum):
     LARGE_LANGUAGE_MODELS = "large_language_models"
     EMBEDDINGS = "embeddings"

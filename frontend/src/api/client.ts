@@ -1,4 +1,4 @@
-import type { ApiConfig, AuthResponse, Bookmark, Category, Collection, CollectionDetail, CollectionItem, Model, Note, Offering, OfferingTag, Page, Provider, SavedOffering, Tag, User } from './types'
+import type { ApiConfig, AuthResponse, Bookmark, Category, Collection, CollectionDetail, CollectionItem, ImportResult, Model, Note, Offering, OfferingTag, Page, Project, ProjectProfile, Provider, Recommendation, RecommendationCandidate, RecommendationMode, Requirements, SavedOffering, Tag, UsageAssumptions, User } from './types'
 
 const TOKEN_KEY = 'modelatlas_token'
 
@@ -88,4 +88,44 @@ export const api = {
   createApiConfig: (body: Partial<ApiConfig> & { provider_name: string }) => request<ApiConfig>('/api/v1/workspace/api-configs', { method: 'POST', body }),
   updateApiConfig: (id: number, body: Partial<ApiConfig>) => request<ApiConfig>(`/api/v1/workspace/api-configs/${id}`, { method: 'PATCH', body }),
   deleteApiConfig: (id: number) => request<void>(`/api/v1/workspace/api-configs/${id}`, { method: 'DELETE' }),
+
+  // V3 projects & advisor
+  projects: (status?: string) => request<Project[]>(`/api/v1/projects${qs({ status })}`),
+  createProject: (body: { name: string; description?: string }) => request<Project>('/api/v1/projects', { method: 'POST', body }),
+  project: (id: number) => request<Project>(`/api/v1/projects/${id}`),
+  updateProject: (id: number, body: { name?: string; description?: string }) => request<Project>(`/api/v1/projects/${id}`, { method: 'PATCH', body }),
+  archiveProject: (id: number) => request<Project>(`/api/v1/projects/${id}/archive`, { method: 'POST' }),
+  restoreProject: (id: number) => request<Project>(`/api/v1/projects/${id}/restore`, { method: 'POST' }),
+  deleteProject: (id: number) => request<void>(`/api/v1/projects/${id}`, { method: 'DELETE' }),
+  saveRequirements: (id: number, body: Requirements) => request<ProjectProfile>(`/api/v1/projects/${id}/requirements`, { method: 'POST', body }),
+  profiles: (id: number) => request<ProjectProfile[]>(`/api/v1/projects/${id}/profiles`),
+  evidence: (id: number) => request<Array<{ id: number; filename: string; file_type: string; size_bytes: number; evidence: any[]; missing: string[]; contradictions: string[]; ai_assisted: boolean; ai_warnings?: string[] }>>(`/api/v1/projects/${id}/evidence`),
+  analyzeText: (id: number, body: {
+    description: string; use_ai_assisted?: boolean; consent_to_external?: boolean; ai_provider?: string;
+  }) => request<ImportResult>(`/api/v1/projects/${id}/analyze-text`, { method: 'POST', body }),
+  importDocument: async (id: number, file: File, options: {
+    use_ai_assisted?: boolean; consent_to_external?: boolean; ai_provider?: string;
+  } = {}): Promise<ImportResult> => {
+    const form = new FormData()
+    form.append('file', file)
+    const headers: Record<string, string> = {}
+    const token = getToken()
+    if (token) headers.Authorization = `Bearer ${token}`
+    const query = qs(options)
+    const res = await fetch(`/api/v1/projects/${id}/import${query}`, { method: 'POST', headers, body: form })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data?.error?.message || `Request failed (${res.status})`)
+    return data as ImportResult
+  },
+  confirmProfile: (id: number, profileId: number, body: { answers: Record<string, unknown>; confirm: boolean }) =>
+    request<ProjectProfile>(`/api/v1/projects/${id}/profiles/${profileId}/confirm`, { method: 'POST', body }),
+  recommendations: (id: number) => request<Recommendation[]>(`/api/v1/projects/${id}/recommendations`),
+  createRecommendation: (id: number, body: {
+    mode: RecommendationMode; usage?: UsageAssumptions; weights?: Record<string, number>;
+    confirm_requirements?: boolean;
+  }) => request<Recommendation>(`/api/v1/projects/${id}/recommendations`, { method: 'POST', body }),
+  compareRecommendation: (id: number, recId: number, offering_ids: number[]) =>
+    request<{ comparison: RecommendationCandidate[] }>(`/api/v1/projects/${id}/recommendations/${recId}/compare`, { method: 'POST', body: { offering_ids } }),
+  costEstimate: (offering_id: number, usage: UsageAssumptions) =>
+    request<{ offering_id: number; estimate: any }>('/api/v1/advisor/cost-estimate', { method: 'POST', body: { offering_id, usage } }),
 }

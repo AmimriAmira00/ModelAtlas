@@ -38,3 +38,65 @@ export type Tag = { id: number; name: string }
 export type OfferingTag = { id: number; offering_id: number; tag_id: number; tag_name: string }
 export type ApiConfig = { id: number; provider_name: string; model_name?: string | null; endpoint?: string | null; documentation_url?: string | null; env_var_name?: string | null; notes?: string | null; created_at: string; updated_at: string }
 export type SavedOffering = { offering_id: number; model_name: string; provider_name: string; model_version?: string | null; deployment_type?: string | null; bookmarked: boolean }
+
+// V3 Intelligent Project Advisor
+export type ProjectStatus = 'active' | 'archived'
+export type RequirementOrigin = 'explicit' | 'inferred' | 'user' | 'ai_assisted'
+export type RecommendationMode = 'zero_api_budget' | 'balanced' | 'quality_first' | 'speed_first' | 'privacy_first' | 'local_only' | 'hybrid' | 'production_reliability'
+export type Project = {
+  id: number; name: string; description?: string | null; status: ProjectStatus;
+  created_at: string; updated_at: string; archived_at?: string | null;
+  latest_profile_version: number; recommendation_count: number;
+}
+export type Requirements = {
+  objectives?: string | null; tech_stack?: string[]; features?: string[];
+  required_tasks?: string[]; input_modalities?: string[]; output_modalities?: string[];
+  programming_languages?: string[]; existing_integrations?: string[];
+  deployment_type?: string | null; monthly_budget_usd?: number | null;
+  zero_api_budget?: boolean | null; data_may_leave_local?: boolean | null;
+  hardware_limitations?: string | null; expected_request_volume?: number | null;
+  latency_requirement?: string | null; priority?: string | null;
+  supported_human_languages?: string[]; required_capabilities?: string[];
+  license_requirements?: string[]; provider_preferences?: string[];
+}
+export type EvidenceItem = { field: string; value: unknown; origin: RequirementOrigin; line: number; section?: string | null; snippet: string; pattern?: string | null }
+export type Clarification = { field: string; question: string; reason: string; suggested_options: string[]; severity: string }
+export type ProjectProfile = {
+  id: number; project_id: number; version: number; source: RequirementOrigin; confirmed: boolean;
+  requirements: Requirements; missing: string[]; contradictions: string[];
+  clarifications: Clarification[]; extraction_version?: string | null; created_at: string;
+}
+export type ImportResult = {
+  evidence_id: number; filename?: string; extraction_version: string; profile: ProjectProfile;
+  evidence: EvidenceItem[]; missing: string[]; contradictions: string[];
+  clarifications: Clarification[]; warnings: string[];
+}
+export type CostEstimate = {
+  currency: string; effective_requests_per_month: number; total_input_tokens: number;
+  total_output_tokens: number; input_cost_usd?: number | null; output_cost_usd?: number | null;
+  api_cost_usd?: number | null; infrastructure_cost_usd: number;
+  estimated_monthly_cost_usd?: number | null; uncertainty: string; note: string; price_known: boolean;
+}
+export type RecommendationCandidate = {
+  id: number; offering_id: number; rank?: number | null; included: boolean;
+  score?: number | null; provider?: string | null; model?: string | null;
+  deployment_type?: string | null; pricing?: Record<string, unknown> | null;
+  criteria_scores?: Record<string, number | null> | null;
+  evidence_coverage?: { ratio: number; covered_criteria: string[]; missing_criteria: string[]; uncertainty: string } | null;
+  explanation?: string | null; advantages: string[]; limitations: string[];
+  cost_estimate?: CostEstimate | null; alternatives?: { cheaper_replacements: number[]; local_alternatives: number[] } | null;
+  exclusion_reasons: string[]; documentation_url?: string | null; pricing_url?: string | null;
+}
+export type Recommendation = {
+  id: number; project_id: number; profile_id: number; config_id: number; mode: RecommendationMode;
+  scoring_version: string; catalog_snapshot: { version: string; offering_count: number; content_sha256: string };
+  summary: {
+    evaluated: number; included: number; excluded: number;
+    unknown_critical_constraints: string[]; uncertainty_note: string; validation_plan: string[];
+  };
+  candidates: RecommendationCandidate[]; excluded: RecommendationCandidate[]; created_at: string;
+}
+export type UsageAssumptions = {
+  input_tokens_per_request: number; output_tokens_per_request: number;
+  requests_per_month: number; retry_rate: number; infrastructure_cost_usd: number;
+}

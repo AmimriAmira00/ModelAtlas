@@ -3,6 +3,9 @@
 from app.db.models.category import Category, model_categories
 from app.db.models.model import Model
 from app.db.models.offering import Offering
+from app.db.models.projects import (
+    ImportedEvidence, Project, ProjectProfile, Recommendation, RecommendationCandidate, ScoringConfig,
+)
 from app.db.models.provider import Provider
 from app.db.models.snapshot import Snapshot
 from app.db.models.source import Source
@@ -25,6 +28,12 @@ __all__ = [
     "UserTag",
     "OfferingTag",
     "ApiConfiguration",
+    "Project",
+    "ProjectProfile",
+    "ImportedEvidence",
+    "ScoringConfig",
+    "Recommendation",
+    "RecommendationCandidate",
     "model_categories",
 ]
 

@@ -1,29 +1,31 @@
-# Architecture (V2)
+# Architecture (V3)
 
 ## Overview
 
-ModelAtlas V2 is a single FastAPI application backed by PostgreSQL plus a React/TypeScript/Vite
+ModelAtlas V3 is a single FastAPI application backed by PostgreSQL plus a React/TypeScript/Vite
 single-page frontend. Domain logic is separated from persistence and HTTP routing:
 
 ```text
 Browser (React SPA) ──HTTP /api/v1──> app/main.py
-                                       │
-        ┌──────────────────────────────┼──────────────────────────────┐
-        ▼                              ▼                              ▼
- app/catalog/routers.py         app/auth/routers.py            app/workspace/routers.py
- (public GET)                   (register/login/me)            (bearer-protected personal data)
-        │                              │                              │
-        └──────────────┬───────────────┴──────────────┬───────────────┘
-                       ▼                              ▼
-               domain services                  auth.deps / admin.deps
-        ┌──────────────┼───────────────┐
-        ▼              ▼               ▼
- app/catalog/*   app/auth/service.py  app/workspace/routers.py
-        └──────────────┴───────────────┘
-                       ▼
-             app/db/models/* ──> PostgreSQL (Alembic)
+                                        │
+        ┌───────────────────────────────┼────────────────────────────────┐
+        ▼                               ▼                                ▼
+ app/catalog/routers.py          app/auth/routers.py             app/workspace/routers.py
+ (public GET)                    (register/login/me)             (bearer-protected)
+        │                               │                                │
+        ▼                               ▼                                ▼
+ app/admin/routers.py            app/projects/routers.py         app/workspace/routers.py
+ (admin-protected writes)        (private projects & advisor)     (personal data)
+                                        │
+                       ┌────────────────┼────────────────┐
+                       ▼                ▼                ▼
+              app/projects/analysis.py  app/projects/engine.py  app/projects/llm.py
+              (untrusted Markdown)      (deterministic score)   (opt-in adapters)
+                       │                │                │
+                       └──────── service.py / schemas.py ┘
+                                        ▼
+                              app/db/models/* ──> PostgreSQL (Alembic)
 
-app/admin/routers.py (admin role + get_current_admin) ──> app/catalog/services.py
 Local operator ──> app/cli.py ──> app/catalog/services.py / account creation
 ```
 
@@ -43,7 +45,25 @@ Local operator ──> app/cli.py ──> app/catalog/services.py / account crea
 - **UserTag** + **OfferingTag**: private custom tags with unique names per user and unique
   user/offering/tag links.
 - **ApiConfiguration**: private non-secret metadata (provider, model, endpoint, docs URL,
-  env var name, notes). No secrets are stored in V2.
+  env var name, notes). No secrets are stored.
+
+### Projects and advisor (V3, migrations `d4e5f6a7b8c9` + `e5f6a7b8c9d0`)
+- **Project**: user-owned name, editable description, `active`/`archived` status, timestamps,
+  `archived_at`; all queries scoped by `user.id`.
+- **ImportedEvidence**: raw untrusted text, filename/type/size, `extraction_version`, structured
+  evidence items with field/origin/line/section/snippet, missing fields, contradictions,
+  `ai_assisted` flag and warnings.
+- **ProjectProfile**: immutable versioned requirement snapshot (`version` per project),
+  `explicit`/`inferred`/`user`/`ai_assisted` origin, `confirmed` flag, structured `Requirements`,
+  missing fields, contradictions, clarification questions.
+- **ScoringConfig**: normalized weights (sum 1, nonnegative), `scoring_version`, optional usage
+  assumptions and mode.
+- **Recommendation**: links project, confirmed profile and scoring config; stores `mode`,
+  `scoring_version`, `catalog_snapshot_json` (version, offering count, SHA-256 content hash) and
+  `summary_json` (unknown critical constraints, uncertainty note, validation plan).
+- **RecommendationCandidate**: per-offering included/excluded result with rank, score, criteria
+  scores, evidence coverage, explanation, advantages, limitations, cost estimate, alternatives,
+  exclusion reasons and cached display fields (provider/model/deployment/pricing/docs links).
 
 ## Authentication and authorization
 
@@ -53,28 +73,59 @@ Local operator ──> app/cli.py ──> app/catalog/services.py / account crea
   `SECRET_KEY` from env; default expiry 7 days (`ACCESS_TOKEN_EXPIRE_MINUTES`).
 - `get_current_user` verifies signature/expiry and loads an active user. `get_current_admin`
   additionally requires `UserRole.ADMIN`.
-- Every workspace query filters by `user.id` and ownership helpers return 404 for foreign IDs,
-  preventing existence disclosure.
+- Every workspace and project query filters by `user.id` and ownership helpers return 404 for
+  foreign IDs, preventing existence disclosure.
 - Public catalog routes remain GET-only. Administrative catalog writes are only possible via
   local CLI or `/api/v1/admin/*` with an admin token.
-- Full security trade-offs are documented in `docs/adr/0004-auth-and-workspace-v2.md`.
+- Full V2 security trade-offs are documented in `docs/adr/0004-auth-and-workspace-v2.md`.
+
+## Project advisor pipeline (V3)
+
+1. **Input**: structured requirements form, manual description or validated file upload.
+   Only UTF-8 `.md`, `.markdown`, `.txt` up to `MAX_IMPORT_BYTES` (512 KB) with no null bytes
+   are accepted. Code fences and HTML comments are ignored during parsing; content is never executed.
+2. **Extraction**: `analysis.py` parses Markdown headings/lines, emits requirements with
+   `explicit` vs `inferred` provenance and evidence locations, detects missing essential fields and
+   contradictions, and builds clarification questions. Optional `llm.py` adapters (local Ollama,
+   external Gemini) are disabled by default (`ENABLE_AI_ANALYSIS=false`), require strict Pydantic
+   structured output, redact secrets via `redact_secrets()`, and require explicit
+   `consent_to_external=True` before external transmission. Embedded instructions are treated as
+   plain text, never control instructions.
+3. **Confirmation**: users answer clarifications and confirm a versioned profile before
+   recommendations are generated.
+4. **Hard constraints**: `engine.py` evaluates required tasks/capabilities, modalities, deployment,
+   zero API budget, budget ceiling, data locality, hardware notes and licensing before scoring;
+   excluded candidates keep their reasons and unknown critical constraints are surfaced.
+5. **Scoring**: comparable metrics from verified catalog snapshots are normalized to `[0, 1]`;
+   `Score = sum(weight × normalized_metric)` with nonnegative weights summing to 1. Missing
+   normalized metrics contribute 0 to the literal score but stay `null` in `criteria_scores`;
+   `evidence_coverage`, `uncertainty` and `conditional_score` disclose sparse evidence. Ties break
+   by offering ID for deterministic output. Modes: `zero_api_budget`, `balanced`, `quality_first`,
+   `speed_first`, `privacy_first`, `local_only`, `hybrid`, `production_reliability`; custom weights
+   are supported.
+6. **Cost and comparison**: `estimate_cost()` uses documented prices only (never assumes unknown
+   prices are free) and includes tokens, requests/month, retries and infrastructure costs.
+   `/compare` returns side-by-side breakdowns; each candidate records cheaper/local alternatives.
+7. **Persistence and audit**: every recommendation stores catalog snapshot hash and scoring version,
+   plus all included and excluded candidates. See `docs/adr/0005-deterministic-project-advisor-v3.md`.
 
 ## Frontend architecture
 
-- `frontend/src/api/client.ts`: typed fetch wrapper, query serialization, bearer token handling
-  and structured error messages; `types.ts` defines API DTOs.
+- `frontend/src/api/client.ts`: typed fetch wrapper, query serialization, bearer token handling,
+  multipart upload support and structured error messages; `types.ts` defines API DTOs.
 - `frontend/src/auth/AuthContext.tsx`: session bootstrap via `/auth/me`, login/register/logout.
-- `frontend/src/components/`: persistent sidebar/topbar layout, `ProtectedRoute`, shared
-  `Loading`/`Empty`/`ErrorBox`/`Unknown`/`BoolBadge` indicators.
-- `frontend/src/pages/`: one component per implemented route; all catalog data comes from the
-  backend API, never hardcoded mock data.
+- `frontend/src/components/`: persistent sidebar/topbar layout (with Projects navigation),
+  `ProtectedRoute`, shared `Loading`/`Empty`/`ErrorBox`/`Unknown`/`BoolBadge` indicators.
+- `frontend/src/pages/`: one component per implemented route, including V3 `ProjectsPage` and
+  `ProjectDetailPage`; all catalog and advisor data comes from the backend API, never mock data.
 - `vite.config.ts` proxies `/api` to `127.0.0.1:8000` for local development.
 
 ## API conventions
 
-- Prefix: `/api/v1`; list responses: `{items, total, page, page_size, pages}`.
+- Prefix: `/api/v1`; list responses: `{items, total, page, page_size, pages}` (catalog/workspace).
 - Errors: `{"error": {"code", "message", "details"}}`; 401 unauthenticated, 403 forbidden,
-  404 not found, 405 method not allowed, 409 conflict, 422 validation failure, 503 DB unreachable.
+  404 not found, 405 method not allowed, 409 conflict, 413 upload too large, 422 validation
+  failure, 503 DB unreachable.
 - CORS allows origins from `CORS_ORIGINS` with GET/POST/PUT/PATCH/DELETE/OPTIONS and
   `Authorization`/`Content-Type` headers; `allow_credentials=False` (bearer tokens in headers).
 
@@ -83,20 +134,24 @@ Local operator ──> app/cli.py ──> app/catalog/services.py / account crea
 Portable helpers keep migrations working on PostgreSQL 17.4 and SQLite test fallback:
 `Enum(..., native_enum=False)` + CHECK constraints, `JSON().with_variant(JSONB(), "postgresql")`,
 timezone-aware timestamps with `CURRENT_TIMESTAMP` defaults. Migrations:
-`b6c00634879d` (V1 catalog) → `c1d2e3f4a5b6` (V2 users/workspace).
+`b6c00634879d` (V1 catalog) → `c1d2e3f4a5b6` (V2 users/workspace) →
+`d4e5f6a7b8c9` (V3 projects/advisor) → `e5f6a7b8c9d0` (candidate display fields).
 
 ## Security posture
 
 No API keys, passwords or secrets in source or seed data; `.env` gitignored; secrets never logged
-or returned in API responses. Imported/external content is untrusted and never executed.
-ModelAtlas does not make paid API calls. Real credential storage is deferred until the vault
-design (`docs/credential-vault-design.md`) is reviewed and approved.
+or returned in API responses. Imported/external content is untrusted and never executed; secrets
+are redacted before optional external adapter calls and external transmission requires consent.
+ModelAtlas never makes automatic paid API calls. Real credential storage is deferred until the
+vault design (`docs/credential-vault-design.md`) is reviewed and approved.
 
 ## Testing strategy
 
 - Backend: `tests/conftest.py` migrates an isolated PostgreSQL (`TEST_DATABASE_URL`) or
   temporary SQLite database; synthetic fixtures only in `tests/fixtures.py`. Covers catalog
   relationships, migrations, CRUD, search/filters, pagination, unknown metadata, admin
-  protection, authentication, token expiry, workspace CRUD and cross-user isolation.
+  protection, authentication, token expiry, workspace CRUD/cross-user isolation, README parsing,
+  extraction evidence, missing info/contradictions, secret redaction, no-LLM operation, weight
+  validation, hard constraints, deterministic ranking, cost formulas and project ownership.
 - Frontend: Vitest + Testing Library (`frontend/src/test/`) covers routing/protected redirects,
-  token storage and real API-client HTTP integration with mocked fetch.
+  token storage and real API-client HTTP integration (including V3 advisor flows) with mocked fetch.

@@ -8,6 +8,7 @@ const nav = [
   { to: '/models', label: 'Models' },
 ]
 const authNav = [
+  { to: '/projects', label: 'Projects' },
   { to: '/workspace', label: 'Workspace' },
   { to: '/collections', label: 'Collections' },
   { to: '/bookmarks', label: 'Bookmarks' },

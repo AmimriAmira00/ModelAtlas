@@ -6,7 +6,7 @@ Eight progressive versions. Only the currently requested version is implemented.
 | --- | --- | --- |
 | V1 | AI API & Model Directory: relational catalog, provenance, search/filter, Swagger, local admin CLI | Implemented |
 | V2 | Personal workspace, React/TS/Vite UI, authentication/roles, collections, bookmarks, notes, non-secret API config library | Implemented |
-| V3 | Project recommendations and guided selection workflows | Planned |
+| V3 | Intelligent Project Advisor: private projects, README/text import, clarifications, deterministic recommendations, cost estimation and comparison | Implemented |
 | V4 | Evaluation framework, deterministic scoring and cost estimation | Planned |
 | V5 | Local model execution guidance and hardware compatibility | Planned |
 | V6 | Document/API import pipelines with untrusted-content safeguards | Planned |

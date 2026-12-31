@@ -14,8 +14,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
 from app.db.models import (
-    ApiConfiguration, Bookmark, Category, Collection, CollectionItem, Model, Note,
-    Offering, OfferingTag, Provider, Snapshot, Source, User, UserTag, model_categories,
+    ApiConfiguration, Bookmark, Category, Collection, CollectionItem, ImportedEvidence, Model, Note,
+    Offering, OfferingTag, Project, ProjectProfile, Provider, Recommendation,
+    RecommendationCandidate, ScoringConfig, Snapshot, Source, User, UserTag, model_categories,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,6 +32,7 @@ def _alembic_config(url: str) -> Config:
 def _clear_data(session: Session) -> None:
     # child tables first
     for table in (
+        RecommendationCandidate, Recommendation, ScoringConfig, ProjectProfile, ImportedEvidence, Project,
         OfferingTag, UserTag, Note, Bookmark, CollectionItem, Collection, ApiConfiguration,
         Snapshot, model_categories, Offering, Model, Provider, Source, Category, User,
     ):

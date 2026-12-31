@@ -35,8 +35,11 @@ def test_openapi_contains_no_public_catalog_write_endpoints(client: TestClient) 
     spec = client.get("/openapi.json").json()
     write_methods = {"post", "put", "patch", "delete"}
     for path, operations in spec["paths"].items():
-        # Auth/workspace endpoints are intentionally writable for authenticated users.
-        # The public catalog surface must remain read-only.
-        if path.startswith(("/api/v1/auth", "/api/v1/workspace", "/api/v1/admin")):
+        # Auth/workspace/projects/advisor/admin endpoints are intentionally writable for
+        # authenticated users. The public catalog surface must remain read-only.
+        if path.startswith((
+            "/api/v1/auth", "/api/v1/workspace", "/api/v1/admin",
+            "/api/v1/projects", "/api/v1/advisor",
+        )):
             continue
         assert not (set(operations.keys()) & write_methods), path

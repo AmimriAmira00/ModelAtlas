@@ -2,6 +2,41 @@
 
 All notable changes to ModelAtlas are documented here.
 
+## [3.0.0] - 2026-12-31
+
+### Added
+
+- Private versioned projects: create, edit description, archive/restore, delete, save structured
+  requirements, inspect evidence/profile history and previous analyses. All queries are scoped by
+  `user.id` and foreign IDs return 404.
+- Manual descriptions, structured requirement forms, and validated `.md`/`.markdown`/`.txt`
+  imports (UTF-8, no null bytes, max 512 KB). Imported content is untrusted and never executed.
+- Deterministic Markdown/rule-based extraction with line/section/snippet evidence, explicit vs
+  inferred origins, missing-field and contradiction detection, and clarification questions.
+- Optional interchangeable AI-assisted adapters (local Ollama, configurable external Gemini),
+  disabled by default (`ENABLE_AI_ANALYSIS=false`), with strict Pydantic output validation, secret
+  redaction and explicit consent before external transmission. Embedded instructions cannot control
+  behavior; the app works fully without any LLM.
+- Deterministic multi-criteria engine: hard constraints first (capabilities, modalities,
+  deployment, budget/zero API budget, privacy, hardware, licensing, tasks), unknown critical
+  constraint disclosure, normalized comparable metrics, `Score = sum(weight × normalized metric)`
+  with nonnegative normalized weights, explicit `null` missing measurements, evidence
+  coverage/uncertainty and stable tie-breaking. Eight modes plus custom weights.
+- Recommendation results with provider/model/version, deployment, score, coverage, explanation,
+  advantages, limitations, pricing/docs links, alternatives, exclusion reasons and a minimal
+  project-specific validation plan; catalog snapshot hash and scoring version recorded.
+- Cost calculator (input/output tokens, requests/month, retries, infrastructure) that never
+  assumes unknown prices are free; side-by-side comparison endpoint and UI.
+- Frontend Projects and Project Detail pages, typed V3 API client and Vitest API tests.
+- Alembic migrations `d4e5f6a7b8c9` (projects, project_profiles, imported_evidence,
+  scoring_configs, recommendations, recommendation_candidates) and `e5f6a7b8c9d0` (candidate
+  display fields). See `docs/adr/0005-deterministic-project-advisor-v3.md`.
+
+### Preserved
+
+- All V1 catalog tables, official-source seed, provenance snapshots, search/filtering and CLI;
+  all V2 authentication, roles, workspace data, API contracts and frontend pages.
+
 ## [2.0.0] - 2026-12-31
 
 ### Added
