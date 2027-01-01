@@ -489,6 +489,15 @@ def list_offerings(session: Session, filters: OfferingFilter) -> dict[str, Any]:
         structured_output=filters.structured_output,
         availability_status=filters.availability_status,
     )
+    if not (filters.capability or filters.modality or filters.language):
+        count = session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+        column = {"provider_name": func.lower(Provider.name), "model_name": func.lower(Model.name)}.get(filters.sort_by)
+        if column is None:
+            column = getattr(Offering, filters.sort_by)  # allowlisted above
+        order = column.desc() if filters.sort_order == "desc" else column.asc()
+        stmt = stmt.order_by(order.nulls_last(), Offering.id).offset((filters.page-1)*filters.page_size).limit(filters.page_size)
+        return build_page_response([serialize_offering(r).model_dump(mode="json") for r in session.scalars(stmt).unique()],
+                                   count, filters.page, filters.page_size)
     rows = list(session.scalars(stmt).unique().all())
     if filters.capability:
         rows = [r for r in rows if _array_matches(r.model.capabilities, filters.capability)]

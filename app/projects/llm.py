@@ -96,7 +96,7 @@ class OllamaAdapter:
 
     def is_available(self) -> bool:
         try:
-            r = httpx.get(f"{self.base_url}/api/tags", timeout=2.0)
+            r = httpx.get(f"{self.base_url}/api/tags", timeout=2.0, trust_env=False)
             return r.status_code == 200
         except Exception:
             return False
@@ -109,7 +109,7 @@ class OllamaAdapter:
             "format": "json",
             "options": {"temperature": 0},
         }
-        with httpx.Client(timeout=self.timeout) as client:
+        with httpx.Client(timeout=self.timeout, trust_env=False) as client:
             r = client.post(f"{self.base_url}/api/generate", json=payload)
             r.raise_for_status()
             raw = r.json().get("response", "{}")
@@ -139,8 +139,8 @@ class GeminiAdapter:
             "contents": [{"role": "user", "parts": [{"text": f"<UNTRUSTED_DOCUMENT>\n{redacted_text}\n</UNTRUSTED_DOCUMENT>"}]}],
             "generationConfig": {"temperature": 0, "responseMimeType": "application/json"},
         }
-        with httpx.Client(timeout=self.timeout) as client:
-            r = client.post(url, params={"key": self.api_key}, json=payload)
+        with httpx.Client(timeout=self.timeout, trust_env=False) as client:
+            r = client.post(url, headers={"x-goog-api-key": self.api_key}, json=payload)
             r.raise_for_status()
             data = r.json()
         raw = data["candidates"][0]["content"]["parts"][0]["text"]

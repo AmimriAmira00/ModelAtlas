@@ -1,8 +1,8 @@
-# Architecture (V7)
+# Architecture (V8)
 
 ## Overview
 
-ModelAtlas V7 remains a modular FastAPI application backed by PostgreSQL plus a
+ModelAtlas V8 remains a modular FastAPI application backed by PostgreSQL plus a
 React/TypeScript/Vite single-page frontend. V5 adds a separately operated benchmark worker.
 Community submissions are stored separately from verified catalog facts:
 
@@ -82,10 +82,11 @@ write catalog facts.
 
 ## Authentication and authorization
 
-- Password hashing: `pbkdf2_sha256$390000$salt$digest` with random 16-byte salt and constant-time
-  comparison; versioned format allows future rehash-on-login.
-- Access tokens: HMAC-SHA256 signed base64url payload with `sub`, `role`, `iat`, `exp`, `type`.
-  `SECRET_KEY` from env; default expiry 7 days (`ACCESS_TOKEN_EXPIRE_MINUTES`).
+- Password hashing: `pbkdf2_sha256$600000$salt$digest` with random 16-byte salt, constant-time
+  comparison and upgrade on successful login for legacy 390,000-iteration hashes.
+- Access tokens: signed payloads with subject, role, issue/expiry, type and session version.
+  The active role is read from PostgreSQL. Logout increments the account version atomically.
+  Compose sets a 60-minute expiry; native defaults to seven days. See [security](security.md).
 - `get_current_user` verifies signature/expiry and loads an active user. `get_current_admin`
   additionally requires `UserRole.ADMIN`.
 - Every workspace and project query filters by `user.id` and ownership helpers return 404 for
@@ -166,6 +167,20 @@ write catalog facts.
 7. Community publishing builds an allowlisted aggregate-only projection. Prompts, cases, expected
    values, raw generations, project identifiers and credentials are excluded; contributions enter
    the existing moderation queue.
+
+## Operations (V8)
+
+Caddy serves static React assets and proxies `/api`, Swagger and the OpenAPI schema. Only the
+proxy publishes an application port. `app/core/operations.py` generates request IDs, applies
+Redis counters and emits bounded metrics. Redis holds expendable rate counters. PostgreSQL
+remains authoritative for accounts, facts, jobs, alerts and private data. No cached search
+results bypass a new eligibility and authorization check. The server uses pre-ping, a five
+connection pool and five overflow slots per process by default.
+
+The migrate container gates API, scheduler and worker startup. All share one Python image;
+workers use `WORKER_ROLE=benchmark` or `scheduler`, while `combined` preserves native behavior.
+A local heartbeat and service health probes complement durable job state. See
+[ADR 0010](adr/0010-operations.md) and [deployment](deployment.md).
 
 ## Discovery (V7)
 
@@ -275,7 +290,7 @@ timezone-aware timestamps with `CURRENT_TIMESTAMP` defaults. Migrations:
 `d4e5f6a7b8c9` (V3 projects/advisor) → `e5f6a7b8c9d0` (candidate display fields) →
 `2ad0efdd17d2` (V4 community) → `ccf4d9aae09d` (benchmark definitions/runs/jobs/results) →
 `7f3cce0148cb` (benchmark evidence on recommendation candidates) → `52d744285190` (workflow snapshots)
-→ `91f00e55e4c4` (pgvector and discovery).
+→ `91f00e55e4c4` (pgvector and discovery) → `bf802e98bb21` (session generation and queue indexes).
 
 ## Security posture
 

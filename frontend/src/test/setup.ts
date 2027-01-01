@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom'
+import '@testing-library/jest-dom/vitest'
 
 // Node 26 exposes an experimental global localStorage that jsdom removes; provide a simple
 // in-memory storage for tests so browser storage code behaves deterministically.

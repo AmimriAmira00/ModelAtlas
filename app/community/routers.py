@@ -308,7 +308,7 @@ def delete_contribution(contribution_id: int, user: User = Depends(get_current_u
 @router.get("/community/contributions/{contribution_id}/revisions", response_model=list[RevisionOut])
 def contribution_revisions(contribution_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     item = db.get(Contribution, contribution_id)
-    if not item or (item.status != CommunityStatus.APPROVED and item.owner_id != user.id and user.role.value != "admin"):
+    if not item or (item.owner_id != user.id and user.role.value != "admin"):
         raise APIError(404, "not_found", "Community contribution not found.")
     rows = db.scalars(select(ContributionRevision).where(
         ContributionRevision.contribution_id == contribution_id

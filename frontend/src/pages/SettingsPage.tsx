@@ -84,7 +84,7 @@ export function SettingsPage() {
             <dl className="kv">
               <dt>Endpoint</dt><dd>{c.endpoint || 'Unknown'}</dd>
               <dt>Env var</dt><dd>{c.env_var_name || 'Unknown'}</dd>
-              <dt>Docs</dt><dd>{c.documentation_url ? <a href={c.documentation_url} target="_blank" rel="noreferrer">Link</a> : 'Unknown'}</dd>
+              <dt>Docs</dt><dd>{c.documentation_url && /^https?:\/\//i.test(c.documentation_url) ? <a href={c.documentation_url} target="_blank" rel="noreferrer">Link</a> : 'Unknown'}</dd>
             </dl>
             {c.notes && <p className="small muted">{c.notes}</p>}
             <button className="btn danger" onClick={() => void removeConfig(c.id)}>Delete</button>

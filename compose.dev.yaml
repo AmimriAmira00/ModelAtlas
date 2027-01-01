@@ -1,0 +1,8 @@
+services:
+  api:
+    volumes: ["./app:/srv/app:ro"]
+    command: ["uvicorn","app.main:app","--reload","--reload-dir","app","--host","0.0.0.0","--no-access-log","--forwarded-allow-ips=*"]
+  worker:
+    volumes: ["./app:/srv/app:ro"]
+  scheduler:
+    volumes: ["./app:/srv/app:ro"]

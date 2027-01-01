@@ -310,6 +310,27 @@ def search_saved_offerings(q: str | None = Query(default=None), user: User = Dep
 
 
 # API configurations (non-secret metadata only)
+def validate_config(payload: ApiConfigCreate) -> None:
+    import re
+    from urllib.parse import urlsplit
+
+    from app.community.security import assert_no_secrets
+
+    assert_no_secrets(payload.model_dump(), label="API configuration")
+    if payload.env_var_name and not re.fullmatch(r"[a-zA-Z_][a-zA-Z_0-9]*", payload.env_var_name):
+        raise APIError(422, "invalid_name", "Provide an environment variable name only.")
+    for value in (payload.endpoint, payload.documentation_url):
+        if not value:
+            continue
+        try:
+            parsed = urlsplit(value)
+            if (parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username is not None
+                    or parsed.password is not None or parsed.query or "\\" in value):
+                raise ValueError
+        except ValueError:
+            raise APIError(422, "invalid_url", "Use HTTP(S) URLs without credentials or query parameters.") from None
+
+
 @router.get("/api-configs", response_model=list[ApiConfigOut])
 def list_api_configs(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(ApiConfiguration).where(ApiConfiguration.user_id == user.id).order_by(ApiConfiguration.created_at.desc())).all()
@@ -318,6 +339,7 @@ def list_api_configs(user: User = Depends(get_current_user), db: Session = Depen
 
 @router.post("/api-configs", response_model=ApiConfigOut, status_code=201)
 def create_api_config(payload: ApiConfigCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    validate_config(payload)
     c = ApiConfiguration(user_id=user.id, **payload.model_dump())
     db.add(c)
     db.commit()
@@ -327,6 +349,7 @@ def create_api_config(payload: ApiConfigCreate, user: User = Depends(get_current
 
 @router.patch("/api-configs/{config_id}", response_model=ApiConfigOut)
 def update_api_config(config_id: int, payload: ApiConfigUpdate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    validate_config(payload)
     c = _owned(db, ApiConfiguration, config_id, user.id, "API configuration")
     for k, v in payload.model_dump(exclude_unset=True).items():
         setattr(c, k, v)

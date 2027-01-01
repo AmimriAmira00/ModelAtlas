@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.enums import SnapshotEntityType, VerificationStatus
 from app.db.base import Base, TimestampMixin, enum_column, json_column
+
+if TYPE_CHECKING:
+    from app.db.models.source import Source
 
 
 class Snapshot(Base, TimestampMixin):

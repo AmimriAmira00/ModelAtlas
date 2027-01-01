@@ -5,8 +5,11 @@ from __future__ import annotations
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, Optional
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.community.security import assert_no_secrets
 
 from app.core.enums import (
     AuthenticationType,
@@ -24,6 +27,9 @@ def validate_http_url(value: Optional[str]) -> Optional[str]:
         return None
     if not (value.startswith("https://") or value.startswith("http://")):
         raise ValueError("URL must start with http:// or https://")
+    url = urlsplit(value)
+    if not url.hostname or url.username is not None or url.password is not None or "\\" in value:
+        raise ValueError("Catalog URLs require a hostname and must not include credentials.")
     return value
 
 
@@ -36,6 +42,12 @@ def validate_string_list(value: Optional[list[str]]) -> Optional[list[str]]:
 
 class BaseWriteSchema(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_secret_content(cls, data: Any) -> Any:
+        assert_no_secrets(data, label="public catalog")
+        return data
 
 
 class ProviderCreate(BaseWriteSchema):

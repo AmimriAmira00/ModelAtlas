@@ -2,7 +2,8 @@
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
+from redis.exceptions import RedisError
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy.exc import SQLAlchemyError
 
 from app import __version__
@@ -13,7 +14,7 @@ from app.catalog.routers import router as catalog_router
 from app.community.routers import router as community_router
 from app.core.config import get_settings
 from app.core.errors import APIError, register_exception_handlers
-from app.db.session import get_engine
+from app.core.operations import database_ready, metrics, observe, redis_client
 from app.projects.routers import router as projects_router
 from app.workspace.routers import router as workspace_router
 from app.workflows.routers import router as workflow_router
@@ -42,6 +43,15 @@ app.add_middleware(
 )
 
 register_exception_handlers(app)
+app.middleware("http")(observe)
+app.add_api_route("/internal/metrics", metrics, methods=["GET"], include_in_schema=False)
+
+
+@app.get("/live", include_in_schema=False)
+def live():
+    return {"status": "ok"}
+
+
 app.include_router(catalog_router)
 app.include_router(auth_router)
 app.include_router(workspace_router)
@@ -54,10 +64,13 @@ app.include_router(discovery_router)
 
 
 @app.get("/api/v1/health", tags=["health"], summary="Check API and PostgreSQL connectivity")
-def health() -> dict[str, str]:
+async def health() -> dict[str, str]:
     try:
-        with get_engine().connect() as connection:
-            connection.execute(text("SELECT 1"))
+        await run_in_threadpool(database_ready)
+        if settings.redis_url:
+            await redis_client(settings.redis_url).ping()
+    except RedisError as exc:
+        raise APIError(503, "redis_unavailable", "Rate limiter is not reachable.") from exc
     except SQLAlchemyError as exc:
         raise APIError(503, "database_unavailable", "Database is not reachable.", [{"detail": type(exc).__name__}]) from exc
     return {

@@ -1,0 +1,118 @@
+name: modelatlas
+x-env: &env
+  ENVIRONMENT: production
+  SECRET_KEY: ${ATLAS_SIGNING_KEY:?Generate an independent signing key}
+  DATABASE_URL: postgresql+psycopg://atlas:${ATLAS_DB_PASSWORD:?Generate a hex password}@db:5432/atlas
+  REDIS_URL: redis://:${ATLAS_REDIS_PASSWORD:?Generate a hex password}@redis:6379/0
+  CORS_ORIGINS: ${ATLAS_ORIGIN:-http://localhost:18080}
+  ACCESS_TOKEN_EXPIRE_MINUTES: ${ATLAS_SESSION_MINUTES:-60}
+  DISCOVERY_REFRESH: ${DISCOVERY_REFRESH:-}
+  BENCHMARK_WORKER_CONCURRENCY: ${BENCHMARK_WORKER_CONCURRENCY:-2}
+  DISCOVERY_SMTP_HOST: ${DISCOVERY_SMTP_HOST:-}
+  DISCOVERY_SMTP_USER: ${DISCOVERY_SMTP_USER:-}
+  DISCOVERY_SMTP_PASSWORD: ${DISCOVERY_SMTP_PASSWORD:-}
+  DISCOVERY_EMAIL_RECIPIENTS: ${DISCOVERY_EMAIL_RECIPIENTS:-[]}
+x-runtime: &runtime
+  image: modelatlas-api:${ATLAS_TAG:-local}
+  environment: *env
+  restart: unless-stopped
+  read_only: true
+  tmpfs: ["/tmp:size=128m,mode=1777"]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  depends_on:
+    migrate: {condition: service_completed_successfully}
+    redis: {condition: service_healthy}
+  networks: [data, outbound]
+x-worker: &worker
+  <<: *runtime
+  command: ["python", "-m", "app.benchmarks.worker"]
+  stop_grace_period: 2m
+  healthcheck:
+    test: ["CMD", "python", "-c", "import os,time,pathlib; p=pathlib.Path('/tmp/atlas-'+os.environ['WORKER_ROLE']+'.heartbeat'); assert time.time()-p.stat().st_mtime < 180"]
+    interval: 30s
+    start_period: 2m
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${ATLAS_DB_ADMIN_PASSWORD:?Generate a separate administrator password}
+      ATLAS_DB_PASSWORD: ${ATLAS_DB_PASSWORD}
+      POSTGRES_DB: atlas
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./deploy/init.sh:/docker-entrypoint-initdb.d/01-atlas.sh:ro
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U postgres -d atlas"]
+      interval: 5s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDISCLI_AUTH: ${ATLAS_REDIS_PASSWORD}
+    command: ["sh","-c","exec redis-server --requirepass \"$$REDISCLI_AUTH\" --appendonly yes"]
+    volumes: [cache:/data]
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+  migrate:
+    <<: *runtime
+    build: .
+    restart: "no"
+    command: ["alembic","upgrade","head"]
+    depends_on:
+      db: {condition: service_healthy}
+  api:
+    <<: *runtime
+    networks: [data, edge, outbound]
+    healthcheck:
+      test: ["CMD", "python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health',timeout=8)"]
+      interval: 15s
+      start_period: 20s
+  worker:
+    <<: *worker
+    environment:
+      <<: *env
+      WORKER_ROLE: benchmark
+  scheduler:
+    <<: *worker
+    environment:
+      <<: *env
+      WORKER_ROLE: scheduler
+  web:
+    build: frontend
+    image: modelatlas-web:${ATLAS_TAG:-local}
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${ATLAS_SITE:-http://:80}
+    ports: ["${ATLAS_BIND:-127.0.0.1}:${ATLAS_HTTP_PORT:-18080}:80"]
+    volumes: [certificates:/data, proxy_config:/config]
+    depends_on:
+      api: {condition: service_healthy}
+    networks: [edge]
+    healthcheck:
+      test: ["CMD","wget","-q","-O","-","http://127.0.0.1:8081/live"]
+      interval: 15s
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    networks: [edge]
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - metrics:/prometheus
+networks:
+  data: {internal: true}
+  edge: {}
+  outbound: {}
+volumes:
+  database: {}
+  cache: {}
+  certificates: {}
+  proxy_config: {}
+  metrics: {}

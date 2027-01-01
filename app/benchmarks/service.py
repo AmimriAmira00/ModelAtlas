@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlparse
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.community.security import assert_no_secrets
@@ -181,6 +181,9 @@ def start_run(db: Session, owner_id: int, definition: BenchmarkDefinition, confi
     if not confirm:
         raise APIError(409, "confirmation_required", "Confirm this benchmark's requests and maximum budget before queuing it.")
     for model in definition.model_configurations_json:
+        if (settings.environment.lower() in ("prod", "production") and model["provider"] != "mock"
+                and owner_id not in settings.benchmark_external_users):
+            raise APIError(403, "provider_disabled", "Only mock benchmarks are allowed for this account.")
         if model["provider"] == "gemini" and not settings.gemini_api_key:
             raise APIError(409, "provider_not_configured", "Gemini credentials must be configured in the server environment.")
         if model["provider"] == "openai_compatible":
@@ -227,6 +230,11 @@ def start_run(db: Session, owner_id: int, definition: BenchmarkDefinition, confi
         if cached:
             return cached, True, estimate
 
+    db.scalar(select(User.id).where(User.id == owner_id).with_for_update())
+    active = db.scalar(select(func.count()).select_from(BenchmarkRun).where(
+        BenchmarkRun.owner_id == owner_id, BenchmarkRun.status.in_(["queued", "running"])))
+    if active and active >= settings.benchmark_max_active_per_user:
+        raise APIError(429, "queue_limit", "Finish or cancel an active benchmark before queuing another.")
     planned = estimate["requests"]
     run = BenchmarkRun(
         owner_id=owner_id, benchmark_id=definition.id, config_hash=config_hash,

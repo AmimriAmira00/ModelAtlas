@@ -1,19 +1,40 @@
-# ModelAtlas — V7: Intelligent Discovery and Automated Knowledge
+# ModelAtlas — V8: Deployment and operational hardening
 
 ModelAtlas helps developers discover, organize, compare, evaluate, select and combine AI APIs and
 local models according to their project requirements. It is designed for students, independent
 developers and engineers with limited budgets, and requires **no paid AI API key** to run.
 
-Version 7 adds hybrid catalog search, a cited conversational assistant, reviewed source
-refreshes and private opt-in alerts. The directory, project advisor and workflow architect
-remain available without an LLM or a running worker.
+V8 adds local containers, a TLS deployment configuration, revocable sessions, request limits,
+metrics, recovery tools and browser tests. The directory, project advisor and workflow architect
+remain available without an LLM. **Release candidate:** check the [release report](docs/release-v8.md)
+before exposing any service.
+
+## Local start with Docker
+
+Install Docker Compose v2 and Python 3.12. From the repository root:
+
+```powershell
+python -m tools.configure
+docker compose --env-file .env.compose up -d --build --wait
+docker compose --env-file .env.compose exec api python -m app.cli seed
+```
+
+Generate `.env.compose` once and protect it. The stack starts with a separate empty PostgreSQL
+volume; it does not import the native database. Open http://localhost:18080 and
+http://localhost:18080/docs. Stop with `docker compose --env-file .env.compose down` (keep volumes).
+For native V7 upgrades, back up first, install the new dependencies and run `alembic upgrade head`.
+Existing users should sign in again. The browser now keeps the bearer token per tab.
+
+- [User guide](docs/user.md) · [API guide](docs/api.md) · [Developer guide](CONTRIBUTING.md)
+- [Deployment and monitoring](docs/deployment.md) · [Security and unresolved decisions](docs/security.md)
+- [Backup and recovery](docs/recovery.md) · [Architecture](docs/architecture.md)
 
 ## Requirements
 
-- Python 3.12+ (3.10+ also supported)
+- Python 3.12
 - PostgreSQL 14+ with [pgvector](https://github.com/pgvector/pgvector#installation)
   installed on the database server (tested with PostgreSQL 17.4 and pgvector 0.8.1).
-- Node.js 20+ and npm (for the frontend)
+- Node.js 24 LTS and npm (for the frontend)
 - pip
 - Optional: local [Ollama](https://ollama.com/) for AI-assisted extraction, or a Gemini API key
   with explicit consent for external transmission. Neither is required.
@@ -24,7 +45,7 @@ remain available without an LLM or a running worker.
 cd C:\Users\amira\OneDrive\Bureau\ModelAtlas
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 Copy-Item .env.example .env
 ```
 
@@ -61,7 +82,7 @@ Migrate, seed and start the backend:
 alembic upgrade head
 alembic check
 python -m app.cli seed
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
 Start the frontend in a second PowerShell window:
@@ -80,7 +101,7 @@ http://127.0.0.1:8000/docs.
 
 On V6 upgrades, keep your existing database and `.env`. Back up the database, install the
 extension above, run `python -m pip install -r requirements.txt` and `alembic upgrade head`.
-Set `APP_VERSION=7.0.0` if overridden. Start the API and UI as above. In a third terminal,
+Set `APP_VERSION=8.0.0` if overridden. Start the API and UI as above. In a third terminal,
 run `python -m app.benchmarks.worker` for scheduled indexing, refreshes and email delivery.
 This also processes previously authorized V5 benchmark jobs. No new benchmark is submitted.
 

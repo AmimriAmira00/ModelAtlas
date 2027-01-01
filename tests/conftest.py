@@ -58,6 +58,11 @@ def test_engine(tmp_path_factory: pytest.TempPathFactory) -> Generator[Engine, N
     settings = get_settings()
     url = settings.test_database_url or f"sqlite:///{tmp_path_factory.mktemp('db') / 'test.db'}"
     engine = create_engine(url, pool_pre_ping=True, future=True)
+    if engine.dialect.name == "postgresql":
+        from sqlalchemy.engine import make_url
+        main = make_url(settings.database_url)
+        if main.database == engine.url.database:
+            raise RuntimeError("Use a separately named disposable test database.")
     if engine.dialect.name == "sqlite":
         # Older community migrations use PostgreSQL's now() as a server default.
         from datetime import datetime, timezone
@@ -94,7 +99,7 @@ def client(test_engine: Engine, monkeypatch: pytest.MonkeyPatch) -> Generator[Te
         with factory() as session:
             yield session
 
-    monkeypatch.setattr(main_module, "get_engine", lambda: test_engine)
+    monkeypatch.setattr("app.core.operations.get_session_factory", lambda: factory)
     main_module.app.dependency_overrides[get_db] = override_db
     try:
         with TestClient(main_module.app) as test_client:

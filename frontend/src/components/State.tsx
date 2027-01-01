@@ -2,7 +2,7 @@ export function Loading({ label = 'Loading…' }: { label?: string }) {
   return <div className="loading" role="status" aria-live="polite">{label}</div>
 }
 export function Empty({ label }: { label: string }) {
-  return <div className="empty">{label}</div>
+  return <div className="empty" role="status">{label}</div>
 }
 export function ErrorBox({ message }: { message: string }) {
   return <div className="error" role="alert">{message}</div>

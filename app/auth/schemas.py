@@ -25,8 +25,8 @@ class RegisterRequest(BaseModel):
 
 class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    email: str
-    password: str
+    email: str = Field(max_length=320)
+    password: str = Field(max_length=128)
 
     @field_validator("email")
     @classmethod

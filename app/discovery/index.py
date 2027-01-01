@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from sqlalchemy import select, text
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.community.security import SECRET_PATTERNS
 from app.core.config import get_settings
@@ -141,7 +141,10 @@ class Document:
 def documents(db):
     """Rebuild authorization from live public rows even when the stored index is stale."""
     for cls, kind in [(Model, "model"), (Provider, "provider"), (Offering, "offering")]:
-        for obj in db.scalars(select(cls)):
+        stmt = select(cls)
+        if cls is Offering:
+            stmt = stmt.options(joinedload(Offering.model), joinedload(Offering.provider))
+        for obj in db.scalars(stmt):
             if kind == "offering":
                 facts = [obj.model.name, obj.provider.name, obj.model_version, obj.deployment_type,
                          obj.hardware_requirements, *(obj.model.capabilities or []), *(obj.supported_languages or [])]
@@ -159,7 +162,7 @@ def documents(db):
             yield Document(f"{kind}:{obj.id}", body, kind, obj.id, public_url(getattr(obj, "documentation_url", None)),
                            getattr(obj, "last_verified_at", None), "catalog", kind, obj.id)
     seen = set()
-    for snap in db.scalars(select(Snapshot).where(Snapshot.verification_status == "verified")
+    for snap in db.scalars(select(Snapshot).options(joinedload(Snapshot.source)).where(Snapshot.verification_status == "verified")
                            .order_by(Snapshot.observed_at.desc().nulls_last(), Snapshot.id.desc())):
         source = snap.source
         if not source or source.source_type not in ("official_docs", "official_pricing", "model_card", "repository"):

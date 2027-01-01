@@ -5,6 +5,14 @@ import {ErrorBox} from '../components/State'
 
 export function ChangesPage() {
   const [data,setData] = useState<Inbox>()
+  const [saving,setSaving] = useState(false)
+  async function save(in_app:boolean,email:boolean) {
+    if (!data || saving) return
+    setSaving(true); setError(''); setData({...data,in_app,email})
+    try {await discovery.preferences(in_app,email)}
+    catch(e){setData(data);setError((e as Error).message)}
+    finally {setSaving(false)}
+  }
   const [error,setError] = useState('')
   async function load(change?:Promise<unknown>) {
     setError('')
@@ -16,9 +24,10 @@ export function ChangesPage() {
     {data && <>
       <div className="panel"><p>Notify me when a bookmarked offering, saved recommendation or workflow assignment changes.</p>
         <div className="row">
-          <label><input type="checkbox" checked={data.in_app} onChange={e=>void load(discovery.preferences(e.target.checked,data.email))}/> In app</label>
-          <label><input type="checkbox" disabled={!data.email_available && !data.email} checked={data.email}
-            onChange={e=>void load(discovery.preferences(data.in_app,e.target.checked))}/> Email {data.email_available?'':'(unavailable)'}</label>
+          <label><input type="checkbox" disabled={saving} checked={data.in_app} onChange={e=>void save(e.target.checked,data.email)}/> In app</label>
+          <label><input type="checkbox" disabled={saving || (!data.email_available && !data.email)} checked={data.email}
+            onChange={e=>void save(data.in_app,e.target.checked)}/> Email {data.email_available?'':'(unavailable)'}</label>
+          {saving && <span role="status">Saving…</span>}
         </div>
       </div>
       <h2>{data.alerts.filter(a=>!a.read).length} unread</h2>

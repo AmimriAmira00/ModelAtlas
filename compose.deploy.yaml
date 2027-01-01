@@ -1,0 +1,6 @@
+services:
+  web:
+    environment:
+      SITE_ADDRESS: https://${ATLAS_DOMAIN:?Set the public DNS hostname}
+    ports:
+      - "${ATLAS_BIND:-127.0.0.1}:443:443"

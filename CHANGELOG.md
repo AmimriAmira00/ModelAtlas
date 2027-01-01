@@ -2,6 +2,16 @@
 
 All notable changes to ModelAtlas are documented here.
 
+## [8.0.0] - 2027-01-01 — release candidate
+
+- Added Docker Compose, Caddy, Redis request limits, readiness checks, structured request events
+  and Prometheus metrics. Separated benchmark and scheduled worker roles.
+- Migration `bf802e98bb21` adds session invalidation and queue indexes. Logout revokes all
+  account sessions. Existing password hashes upgrade on successful login.
+- Restricted private revisions and benchmark sharing, added queue bounds and hardened configuration.
+- Reduced offering-page and discovery database work; split large UI routes and updated development tools.
+- Added recovery drills, Playwright, CI, operational guides and a release assessment.
+
 ## [7.0.0] - 2027-01-01
 
 - Added pgvector search, local embedding adapters, exact filters and a source-cited assistant.

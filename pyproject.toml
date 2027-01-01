@@ -1,0 +1,11 @@
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E9", "F"]
+
+[tool.mypy]
+files = ["app/core", "app/auth", "app/main.py", "tools"]
+follow_imports = "silent"
+ignore_missing_imports = true

@@ -1,30 +1,17 @@
-"""Password hashing and stateless signed access tokens (stdlib-only).
-
-Trade-offs (documented for V2):
-- PBKDF2-HMAC-SHA256 with a per-password random salt and 390k iterations is used
-  because it is in the Python standard library and avoids extra dependencies.
-  Argon2id/bcrypt are preferable when available; the hash format is versioned so
-  a future migration can rehash on login.
-- Access tokens are signed HMAC-SHA256 JSON envelopes (JWT-like) carrying
-  `sub` (user id), `role`, `iat` and `exp`. They are stateless: revocation
-  requires token expiry. A server-side session table can be added in a later
-  version if immediate revocation is required.
-- Secrets are read from the environment; no secret is logged or stored in code.
-"""
+"""Versioned PBKDF2 passwords and signed tokens bound to an account session generation."""
 from __future__ import annotations
 
 import base64
 import hashlib
 import hmac
 import json
-import os
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from app.core.config import get_settings
 
-_PBKDF_ITERATIONS = 390_000
+_PBKDF_ITERATIONS = 600_000
 _ALG = "pbkdf2_sha256"
 
 
@@ -64,7 +51,7 @@ def _signing_key() -> bytes:
     return key.encode("utf-8")
 
 
-def create_access_token(*, subject: int, role: str, expires_minutes: int | None = None) -> str:
+def create_access_token(*, subject: int, role: str, expires_minutes: int | None = None, version: int = 0) -> str:
     settings = get_settings()
     now = datetime.now(timezone.utc)
     exp = now + timedelta(minutes=expires_minutes or settings.access_token_expire_minutes)
@@ -74,6 +61,7 @@ def create_access_token(*, subject: int, role: str, expires_minutes: int | None 
         "iat": int(now.timestamp()),
         "exp": int(exp.timestamp()),
         "type": "access",
+        "version": version,
     }
     payload_b = _b64url_encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
     sig = hmac.new(_signing_key(), payload_b.encode("ascii"), hashlib.sha256).digest()
@@ -85,6 +73,8 @@ class TokenError(ValueError):
 
 
 def decode_access_token(token: str) -> dict[str, Any]:
+    if not token.isascii() or len(token) > 4096:
+        raise TokenError("Malformed token")
     try:
         payload_b, sig_b = token.split(".", 1)
     except ValueError as exc:

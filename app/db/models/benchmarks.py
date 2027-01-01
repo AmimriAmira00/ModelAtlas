@@ -6,7 +6,7 @@ from typing import Any, Optional
 
 from sqlalchemy import (
     Boolean, DateTime, Float, ForeignKey, Integer, String, Text,
-    UniqueConstraint, text,
+    Index, UniqueConstraint, text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -48,6 +48,7 @@ class BenchmarkCase(Base, TimestampMixin):
 class BenchmarkRun(Base):
     """Immutable run configuration and aggregate output; private to its owner."""
     __tablename__ = "benchmark_runs"
+    __table_args__ = (Index("ix_runs_owner_status", "owner_id", "status"),)
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -74,6 +75,7 @@ class BenchmarkRun(Base):
 class BenchmarkJob(Base, TimestampMixin):
     """Durable DB queue. A separate worker process claims rows using SKIP LOCKED."""
     __tablename__ = "benchmark_jobs"
+    __table_args__ = (Index("ix_jobs_claim", "status", "available_at", "created_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     run_id: Mapped[int] = mapped_column(ForeignKey("benchmark_runs.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)

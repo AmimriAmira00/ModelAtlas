@@ -16,6 +16,7 @@ class User(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    session_version: Mapped[int] = mapped_column(default=0, server_default="0")
     display_name: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     role: Mapped[UserRole] = mapped_column(enum_column(UserRole, "user_role", nullable=False), nullable=False, default=UserRole.USER)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)

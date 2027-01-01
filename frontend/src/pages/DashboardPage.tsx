@@ -33,6 +33,7 @@ export function DashboardPage() {
         <div>
           <h1>Discovery dashboard</h1>
           <p className="muted">Find, compare and save AI APIs and local models for your project.</p>
+          <p className="small"><Link to="/discover">Search by task</Link> or <Link to="/models">browse models</Link>. Sign in to save a shortlist and compare it against project requirements.</p>
         </div>
         <div className="row">
           <Link className="btn primary" to="/models">Browse models</Link>

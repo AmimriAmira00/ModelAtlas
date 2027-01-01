@@ -85,6 +85,7 @@ def test_contribution_pending_publication_sanitization_search_and_revisions(clie
     assert revisions.status_code == 200 and revisions.json()[0]["revision_number"] == 1
 
     approve(client, admin_headers, contribution_id)
+    assert client.get(f"/api/v1/community/contributions/{contribution_id}/revisions", headers=other_headers).status_code == 404
     public = client.get("/api/v1/community/contributions", params={
         "provider_id": data["providers"]["a"].id, "tag": "streaming",
         "category": "large_language_models", "deployment_type": "cloud",

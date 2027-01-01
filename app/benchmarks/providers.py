@@ -77,7 +77,7 @@ class _HttpAdapter:
     provider_name = ""
 
     def __init__(self, client: httpx.Client | None = None):
-        self.client = client or httpx.Client()
+        self.client = client or httpx.Client(trust_env=False)
 
     def _post(self, url: str, request: GenerationRequest, *, headers=None, body=None) -> tuple[dict[str, Any], float]:
         start = time.perf_counter()

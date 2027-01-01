@@ -27,7 +27,7 @@ def get_current_user(
     except Exception as exc:
         raise APIError(401, "unauthorized", "Invalid token subject.") from exc
     user = get_user_by_id(db, user_id)
-    if not user or not user.is_active:
+    if not user or not user.is_active or payload.get("version", 0) != user.session_version:
         raise APIError(401, "unauthorized", "User not found or inactive.")
     return user
 

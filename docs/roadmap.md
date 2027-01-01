@@ -11,7 +11,7 @@ Eight progressive versions. Only the currently requested version is implemented.
 | V5 | Reproducible benchmark laboratory: safe evaluation, opt-in provider adapters, durable jobs, budget controls, comparable evidence and privacy-safe summaries | Implemented |
 | V6 | Intelligent Workflow Architect: private DAG editor, model assignment, architecture comparison, versioned reports and exports | Implemented |
 | V7 | Hybrid discovery, cited retrieval, controlled collection, moderation, impact analysis and opt-in alerts | Implemented |
-| V8 | Final polished full user-facing experience | Planned |
+| V8 | Deployment, security, observability, recovery and release checks | Release candidate; see [readiness report](release-v8.md) |
 
 Details for future versions will be specified when each version is requested. Benchmark execution
 is optional and never runs automatically.

@@ -9,6 +9,8 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       proxy: {
+        '/docs': env.MODELATLAS_API_URL || 'http://127.0.0.1:8000',
+        '/openapi.json': env.MODELATLAS_API_URL || 'http://127.0.0.1:8000',
         '/api': {
           target: env.MODELATLAS_API_URL || 'http://127.0.0.1:8000',
           changeOrigin: true,
@@ -16,6 +18,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     test: {
+      include: ['src/test/**/*.test.{ts,tsx}'],
       environment: 'jsdom',
       setupFiles: './src/test/setup.ts',
       globals: true,

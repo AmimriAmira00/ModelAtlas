@@ -164,6 +164,11 @@ def execute_job(job_id: int, factory=None, adapters=None) -> None:
             return
         config = run.configuration_json
         run_id = run.id
+        if (settings.environment.lower() in ("production", "prod")
+                and run.owner_id not in settings.benchmark_external_users
+                and any(m["provider"] != "mock" for m in config["definition"]["models"])):
+            _finish(factory, job_id, BenchmarkRunStatus.FAILED, "provider_disabled")
+            return
 
     definition = config["definition"]
     cases = config["cases"]
@@ -326,9 +331,18 @@ def run_one(factory=None, adapters=None) -> bool:
 
 
 def serve() -> None:
+    from pathlib import Path
+    from tempfile import gettempdir
     from app.discovery.refresh import safe_tick
     settings = get_settings()
     factory = make_session_factory(get_engine())
+    heartbeat = Path(gettempdir()) / f"atlas-{settings.worker_role}.heartbeat"
+    if settings.worker_role == "scheduler":
+        while not STOP.is_set():
+            safe_tick(factory)
+            heartbeat.touch()
+            STOP.wait(15)
+        return
     adapters = adapters_from_settings(settings)
     recover_stale_jobs(factory)
     executor = ThreadPoolExecutor(max_workers=settings.benchmark_worker_concurrency)
@@ -337,7 +351,8 @@ def serve() -> None:
     maintenance = ThreadPoolExecutor(max_workers=1)
     refresh, next_tick = None, 0
     while not STOP.is_set():
-        if time.monotonic() >= next_tick and (refresh is None or refresh.done()):
+        heartbeat.touch()
+        if settings.worker_role == "combined" and time.monotonic() >= next_tick and (refresh is None or refresh.done()):
             refresh = maintenance.submit(safe_tick, factory)
             next_tick = time.monotonic() + 15
         if time.monotonic() - last_recovery >= 30:

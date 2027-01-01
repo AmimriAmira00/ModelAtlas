@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.deps import get_current_user
 from app.core.config import get_settings
-from app.core.enums import EXTRACTION_VERSION, ProjectStatus, RecommendationMode, RequirementOrigin
+from app.core.enums import EXTRACTION_VERSION, ProjectStatus, RequirementOrigin
 from app.core.errors import APIError
 from app.db.models import Project, User
 from app.db.session import get_db
@@ -20,7 +20,7 @@ from app.projects.engine import catalog_items_from_db, estimate_cost, recommend
 from app.projects.llm import run_ai_assisted_extraction
 from app.projects.schemas import (
     ClarificationAnswer, CostEstimateRequest, ProfileOut, ProjectCreate, ProjectOut,
-    ProjectUpdate, RecommendationRequest, Requirements, UsageAssumptions, Weights,
+    ProjectUpdate, RecommendationRequest, Requirements,
 )
 
 router = APIRouter(prefix="/api/v1", tags=["projects"])

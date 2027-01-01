@@ -15,14 +15,14 @@ import { BookmarksPage } from './pages/BookmarksPage'
 import { NotesPage } from './pages/NotesPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { ProjectsPage } from './pages/ProjectsPage'
-import { ProjectDetailPage } from './pages/ProjectDetailPage'
-import { CommunityPage } from './pages/CommunityPage'
 import { ModerationPage } from './pages/ModerationPage'
-import { BenchmarkPage } from './pages/BenchmarkPage'
 import { lazy, Suspense } from 'react'
 import {DiscoveryPage} from './pages/DiscoveryPage'
 import {ChangesPage} from './pages/ChangesPage'
 const WorkflowPage = lazy(() => import('./pages/WorkflowPage'))
+const BenchmarkPage = lazy(async()=>({default:(await import('./pages/BenchmarkPage')).BenchmarkPage}))
+const ProjectDetailPage = lazy(async()=>({default:(await import('./pages/ProjectDetailPage')).ProjectDetailPage}))
+const CommunityPage = lazy(async()=>({default:(await import('./pages/CommunityPage')).CommunityPage}))
 
 export function App() {
   return (

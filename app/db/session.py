@@ -10,13 +10,22 @@ from app.core.config import Settings, get_settings
 
 
 def make_engine(database_url: str) -> Engine:
-    return create_engine(database_url, pool_pre_ping=True, future=True)
+    options = {}
+    if database_url.startswith("postgresql"):
+        cfg = get_settings()
+        options = dict(pool_size=cfg.db_pool_size, max_overflow=cfg.db_pool_overflow,
+                       pool_timeout=10, pool_recycle=1800, connect_args={"connect_timeout": 5})
+    return create_engine(database_url, pool_pre_ping=True, hide_parameters=True, future=True, **options)
 
 
 @lru_cache
+def _default_engine() -> Engine:
+    return make_engine(get_settings().database_url)
+
+
 def get_engine(settings: Settings | None = None) -> Engine:
-    settings = settings or get_settings()
-    return make_engine(settings.database_url)
+    # Settings contains mutable lists and is not a hashable cache key.
+    return make_engine(settings.database_url) if settings is not None else _default_engine()
 
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:

@@ -1,0 +1,39 @@
+{
+    admin off
+    persist_config off
+}
+:8081 {
+    respond /live 200
+}
+{$SITE_ADDRESS:http://:80} {
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        X-Frame-Options DENY
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        -Server
+    }
+    request_body {
+        max_size 8MiB
+    }
+    encode zstd gzip
+    @api path /api/* /docs /docs/* /redoc /openapi.json
+    handle @api {
+        reverse_proxy api:8000 {
+            header_up X-Forwarded-For {remote_host}
+            transport http {
+                response_header_timeout 120s
+            }
+        }
+    }
+    handle /internal/* {
+        respond 404
+    }
+    handle {
+        root * /srv
+        header Content-Security-Policy "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'self'"
+        header Cache-Control "no-cache"
+        try_files {path} /index.html
+        file_server
+    }
+}

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.auth import service
@@ -38,6 +39,7 @@ def update_me(payload: UpdateProfileRequest, user: User = Depends(get_current_us
 
 
 @router.post("/logout")
-def logout(_user: User = Depends(get_current_user)) -> dict[str, bool]:
-    # Stateless tokens: client discards token. Endpoint exists for API symmetry.
+def logout(_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, bool]:
+    db.execute(update(User).where(User.id == _user.id).values(session_version=User.session_version + 1))
+    db.commit()
     return {"logged_out": True}

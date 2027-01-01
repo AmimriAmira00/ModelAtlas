@@ -121,6 +121,7 @@ def search(db, q: Query, owner=None, assistant=False):
     if req.expected_request_volume and "requests_per_month" not in usage.model_fields_set:
         usage = usage.model_copy(update={"requests_per_month": req.expected_request_volume})
     items = catalog_items_from_db(db)
+    offerings = {o.id: o for o in db.scalars(select(Offering))}
     anchor = next((i for i in items if i.offering_id == q.alternative_to), None)
     if q.alternative_to is not None and not anchor:
         raise APIError(404, "not_found", "Reference offering not found.")
@@ -146,7 +147,9 @@ def search(db, q: Query, owner=None, assistant=False):
         ranked.setdefault((doc.entity, doc.entity_id), []).append((score, doc))
     results = []
     for i in items:
-        o = db.get(Offering, i.offering_id)
+        o = offerings.get(i.offering_id)
+        if o is None:
+            continue
         disabled = {k for k in ("tool_calling", "structured_output") if getattr(o, k) is False}
         if disabled:
             i = replace(i, capabilities=tuple(c for c in i.capabilities if c not in disabled))

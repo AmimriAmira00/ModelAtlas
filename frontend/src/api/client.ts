@@ -4,7 +4,7 @@ const TOKEN_KEY = 'modelatlas_token'
 
 function storage() {
   try {
-    if (typeof localStorage !== 'undefined') return localStorage
+    if (typeof sessionStorage !== 'undefined') return sessionStorage
   } catch {
     /* ignore */
   }
@@ -14,6 +14,7 @@ function storage() {
 export function getToken() { return storage().getItem(TOKEN_KEY) }
 export function setToken(token: string) { storage().setItem(TOKEN_KEY, token) }
 export function clearToken() { storage().removeItem(TOKEN_KEY) }
+try {localStorage.removeItem(TOKEN_KEY)} catch { /* disabled storage */ }
 
 type Opts = { method?: string; body?: unknown; token?: string | null }
 export async function request<T>(path: string, opts: Opts = {}): Promise<T> {
@@ -26,8 +27,9 @@ export async function request<T>(path: string, opts: Opts = {}): Promise<T> {
   if (!res.ok) {
     const msg = data?.error?.message || data?.detail || `Request failed (${res.status})`
     const detail = data?.error?.details?.[0]
-    if (path.startsWith('/api/v1/workflows') && detail?.field) throw new Error(`${detail.field}: ${detail.message}`)
-    throw new Error(msg)
+    const id = res.headers?.get('X-Request-ID')
+    throw new Error(detail?.field ? `${detail.field}: ${detail.message}` :
+      res.status>=500 && id ? `${msg} (request ${id})` : msg)
   }
   return data as T
 }

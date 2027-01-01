@@ -19,7 +19,7 @@ from app.core.config import get_settings
 from app.core.enums import BenchmarkRunStatus, CommunityStatus, CommunityVerification, ContributionKind
 from app.core.errors import APIError
 from app.db.models import (
-    BenchmarkCase, BenchmarkDefinition, BenchmarkJob, BenchmarkResult, BenchmarkRun,
+    BenchmarkCase, BenchmarkDefinition, BenchmarkJob, BenchmarkRun,
     Contribution, ContributionRevision, User,
 )
 from app.db.session import get_db
@@ -149,7 +149,7 @@ def publish_summary(run_id: int, user: User = Depends(get_current_user), db: Ses
     # Deliberate allowlist: no prompt, test input, expected output, dataset contents, model
     # parameters, error details, project identifiers, credentials or raw generations.
     safe_rows = []
-    for model in summary["models"].values():
+    for number, model in enumerate(summary["models"].values(), 1):
         metrics_line = (
             "accuracy={accuracy}, precision={precision}, recall={recall}, f1={f1}, "
             "exact_match={exact_match}, json_valid={json_valid}, schema_compliance={schema_compliance}, "
@@ -168,16 +168,14 @@ def publish_summary(run_id: int, user: User = Depends(get_current_user), db: Ses
             failure_rate=model.get("failure_rate"),
             execution_failures=model.get("execution_failures"),
         )
-        safe_rows.append(
-            f"{model['provider']} / {model['model']}"
-            + (f" version {model['model_version']}" if model.get("model_version") else "")
-            + f": {metrics_line}"
-        )
+        # Model aliases and version strings are user-supplied and can identify a private project.
+        label = f"offering #{model['offering_id']}" if model.get("offering_id") else f"candidate {number}"
+        safe_rows.append(f"{model['provider']} / {label}: {metrics_line}")
     title = clean_text(f"Benchmark summary: {summary['task_category']}", required=True)
     description = clean_text(
         "Sanitized benchmark aggregate; no prompts or private dataset contents are included.\n"
         f"Task: {summary['task_category']}. Evaluation: {summary['evaluation_method']}.\n"
-        f"Dataset identity is withheld. Run config hash: {run.config_hash}.\n"
+        "Dataset identity is withheld.\n"
         + "\n".join(safe_rows),
         required=True,
     )

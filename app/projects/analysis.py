@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from app.core.enums import EXTRACTION_VERSION, RequirementOrigin
+from app.core.enums import RequirementOrigin
 from app.projects.schemas import ClarificationQuestion, EvidenceItem, ExtractionResult, Requirements
 
 MAX_SNIPPET = 240

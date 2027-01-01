@@ -25,13 +25,13 @@ export function CollectionsPage() {
        if (id) {
          const detail = await api.collection(id)
          setSelected(detail)
-         setSelectedOfferings(detail.items.map(i => i.offering_id))
+         setSelectedOfferings([])
          setSavedDiscoveries(await api.savedDiscoveries(id))
          try {
            const pub = await api.ownedPublication(id)
            setPublication(pub); setPublicTitle(pub.title); setPublicDescription(pub.public_description || '')
            setSelectedOfferings(pub.offerings.map(o => o.offering_id))
-         } catch { setPublication(null); setPublicTitle(detail.name); setPublicDescription('') }
+         } catch { setPublication(null); setPublicTitle(''); setPublicDescription('') }
        } else { setSelected(null); setPublication(null); setSelectedOfferings([]) }
     } catch (e: any) { setErr(e.message) } finally { setLoading(false) }
   }

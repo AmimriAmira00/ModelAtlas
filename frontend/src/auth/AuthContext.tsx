@@ -8,7 +8,7 @@ type AuthCtx = {
   loading: boolean
   login: (email: string, password: string) => Promise<void>
   register: (email: string, password: string, display_name?: string) => Promise<void>
-  logout: () => Promise<void>
+  logout: () => Promise<boolean>
   refresh: () => Promise<void>
 }
 
@@ -24,8 +24,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!t) { setUser(null); setTok(null); setLoading(false); return }
     try {
       const me = await api.me(t)
+      if (getToken() !== t) return
       setUser(me); setTok(t)
     } catch {
+      if (getToken() !== t) return
       clearToken(); setUser(null); setTok(null)
     } finally { setLoading(false) }
   }
@@ -41,8 +43,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToken(res.access_token); setTok(res.access_token); setUser(res.user)
   }
   async function logout() {
-    try { if (getToken()) await api.logout() } catch { /* token may already be invalid */ }
+    let revoked = false
+    try { if (getToken()) revoked = (await api.logout()).logged_out } catch { /* still clear this tab */ }
     clearToken(); setTok(null); setUser(null)
+    return revoked
   }
 
   const value = useMemo(() => ({ user, token, loading, login, register, logout, refresh }), [user, token, loading])
