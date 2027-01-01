@@ -20,6 +20,7 @@ class AuthenticationType(StrEnum):
 
 
 class AvailabilityStatus(StrEnum):
+    UNAVAILABLE = "unavailable"
     AVAILABLE = "available"
     BETA = "beta"
     DEPRECATED = "deprecated"
@@ -78,6 +79,7 @@ class CommunityStatus(StrEnum):
 
 
 class CommunityVerification(StrEnum):
+    VERIFIED = "verified"
     UNVERIFIED = "unverified"
     SOURCE_LINKED = "source_linked"
     DISPUTED = "disputed"

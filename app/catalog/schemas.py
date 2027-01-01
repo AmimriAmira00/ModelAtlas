@@ -242,6 +242,7 @@ class ModelOut(BaseModel):
 
 class OfferingOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+    freshness: str = "unknown"
 
     id: int
     provider_id: int

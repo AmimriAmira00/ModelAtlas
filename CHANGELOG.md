@@ -2,6 +2,14 @@
 
 All notable changes to ModelAtlas are documented here.
 
+## [7.0.0] - 2027-01-01
+
+- Added pgvector search, local embedding adapters, exact filters and a source-cited assistant.
+- Extended the V5 worker with incremental indexing, optional official collectors and alert delivery.
+- Added administrator review, change history, freshness indicators and private impact notifications.
+- Migration `91f00e55e4c4` requires pgvector and adds five tables plus verified community and
+  unavailable offering states. Remote collection and email default to disabled.
+
 ## [6.0.0] - 2027-01-01
 
 - Added the private workflow architect, deterministic decomposition, bounded DAG validation,

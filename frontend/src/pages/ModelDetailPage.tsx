@@ -87,7 +87,7 @@ export function ModelDetailPage() {
             ['Tool calling', (o: Offering) => o.tool_calling === null || o.tool_calling === undefined ? 'Unknown' : (o.tool_calling ? 'Yes' : 'No')],
             ['Structured output', (o: Offering) => o.structured_output === null || o.structured_output === undefined ? 'Unknown' : (o.structured_output ? 'Yes' : 'No')],
             ['Availability', (o: Offering) => o.availability_status || 'Unknown'],
-            ['Verified', (o: Offering) => fmtDate(o.last_verified_at)],
+            ['Verified', (o: Offering) => `${fmtDate(o.last_verified_at)} · ${o.freshness||'unknown'}`],
           ].map(([label, fn]) => <tr key={String(label)}><td>{label as string}</td>{compared.map(o => <td key={o.id}>{(fn as any)(o)}</td>)}</tr>)}
         </tbody></table></div>
       </>}

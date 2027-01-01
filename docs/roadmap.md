@@ -10,7 +10,7 @@ Eight progressive versions. Only the currently requested version is implemented.
 | V4 | Community and Knowledge Sharing: moderated discoveries, reviews, reports, public collection snapshots | Implemented |
 | V5 | Reproducible benchmark laboratory: safe evaluation, opt-in provider adapters, durable jobs, budget controls, comparable evidence and privacy-safe summaries | Implemented |
 | V6 | Intelligent Workflow Architect: private DAG editor, model assignment, architecture comparison, versioned reports and exports | Implemented |
-| V7 | Document/API import pipelines with untrusted-content safeguards | Planned |
+| V7 | Hybrid discovery, cited retrieval, controlled collection, moderation, impact analysis and opt-in alerts | Implemented |
 | V8 | Final polished full user-facing experience | Planned |
 
 Details for future versions will be specified when each version is requested. Benchmark execution

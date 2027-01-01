@@ -17,6 +17,7 @@ from app.db.session import get_engine
 from app.projects.routers import router as projects_router
 from app.workspace.routers import router as workspace_router
 from app.workflows.routers import router as workflow_router
+from app.discovery.routers import router as discovery_router
 
 settings = get_settings()
 
@@ -49,6 +50,7 @@ app.include_router(projects_router)
 app.include_router(community_router)
 app.include_router(benchmarks_router)
 app.include_router(workflow_router)
+app.include_router(discovery_router)
 
 
 @app.get("/api/v1/health", tags=["health"], summary="Check API and PostgreSQL connectivity")

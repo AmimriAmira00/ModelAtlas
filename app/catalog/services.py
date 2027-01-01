@@ -66,6 +66,7 @@ def serialize_model(model: Model) -> ModelOut:
 
 
 def serialize_offering(offering: Offering) -> OfferingOut:
+    from app.discovery.search import freshness
     return OfferingOut(
         id=offering.id,
         provider_id=offering.provider_id,
@@ -96,6 +97,7 @@ def serialize_offering(offering: Offering) -> OfferingOut:
         documentation_url=offering.documentation_url,
         availability_status=offering.availability_status.value if offering.availability_status else None,
         last_verified_at=offering.last_verified_at,
+        freshness=freshness(offering.last_verified_at),
         created_at=offering.created_at,
         updated_at=offering.updated_at,
     )
@@ -167,6 +169,9 @@ def delete_provider(session: Session, provider_id: int, *, commit: bool = True) 
     if provider is None:
         raise APIError(404, "not_found", f"Provider {provider_id} was not found.")
     offering_count = len(provider.offerings)
+    from app.discovery.impact import facts, record
+    for o in provider.offerings:
+        record(session, o, facts(o), removed=True)
     repo.delete(session, provider, commit=commit)
     return {"deleted_providers": 1, "deleted_offerings": offering_count}
 
@@ -205,10 +210,12 @@ def create_model(session: Session, data: ModelCreate, *, commit: bool = True) ->
 
 
 def update_model(session: Session, model_id: int, data: ModelUpdate, *, commit: bool = True) -> Model:
+    from app.discovery.impact import facts, record
     model = repo.get_by_id(session, Model, model_id)
     if model is None:
         raise APIError(404, "not_found", f"Model {model_id} was not found.")
     updates = data.model_dump(exclude_unset=True)
+    before = [(o, facts(o)) for o in model.offerings]
     categories = _resolve_categories(session, updates.pop("category_slugs", None))
     new_slug = model_slug(
         updates.get("name", model.name),
@@ -222,6 +229,8 @@ def update_model(session: Session, model_id: int, data: ModelUpdate, *, commit: 
         setattr(model, key, value)
     if categories is not None:
         model.categories = categories
+    for o, values in before:
+        record(session, o, values)
     repo.save(session, model, commit=commit)
     return model
 
@@ -231,6 +240,9 @@ def delete_model(session: Session, model_id: int, *, commit: bool = True) -> dic
     if model is None:
         raise APIError(404, "not_found", f"Model {model_id} was not found.")
     offering_count = len(model.offerings)
+    from app.discovery.impact import facts, record
+    for o in model.offerings:
+        record(session, o, facts(o), removed=True)
     repo.delete(session, model, commit=commit)
     return {"deleted_models": 1, "deleted_offerings": offering_count}
 
@@ -260,10 +272,12 @@ def create_offering(session: Session, data: OfferingCreate, *, commit: bool = Tr
 
 
 def update_offering(session: Session, offering_id: int, data: OfferingUpdate, *, commit: bool = True) -> Offering:
+    from app.discovery.impact import facts, record
     offering = repo.get_by_id(session, Offering, offering_id)
     if offering is None:
         raise APIError(404, "not_found", f"Offering {offering_id} was not found.")
     updates = data.model_dump(exclude_unset=True)
+    before = facts(offering)
     new_slug = offering_slug(
         offering.provider.slug,
         offering.model.slug,
@@ -275,14 +289,17 @@ def update_offering(session: Session, offering_id: int, data: OfferingUpdate, *,
         offering.slug = new_slug
     for key, value in updates.items():
         setattr(offering, key, value)
+    record(session, offering, before)
     repo.save(session, offering, commit=commit)
     return offering
 
 
 def delete_offering(session: Session, offering_id: int, *, commit: bool = True) -> dict[str, int]:
+    from app.discovery.impact import facts, record
     offering = repo.get_by_id(session, Offering, offering_id)
     if offering is None:
         raise APIError(404, "not_found", f"Offering {offering_id} was not found.")
+    record(session, offering, facts(offering), removed=True)
     repo.delete(session, offering, commit=commit)
     return {"deleted_offerings": 1}
 

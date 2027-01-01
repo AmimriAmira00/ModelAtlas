@@ -60,6 +60,7 @@ export function DashboardPage() {
               <p className="muted">{o.provider_name}{o.model_version ? ` · ${o.model_version}` : ''}</p>
               <div className="meta">
                 <span className="badge">{o.deployment_type || 'deployment unknown'}</span>
+                <span className="badge">Verification: {o.freshness||'unknown'}</span>
                 <BoolBadge value={o.free_tier_available} trueLabel="Free tier" falseLabel="No free tier" />
                 <BoolBadge value={o.tool_calling} trueLabel="Tool calling" falseLabel="No tool calling" />
               </div>

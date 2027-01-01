@@ -1,17 +1,18 @@
-# ModelAtlas — V6: Intelligent Workflow Architect
+# ModelAtlas — V7: Intelligent Discovery and Automated Knowledge
 
 ModelAtlas helps developers discover, organize, compare, evaluate, select and combine AI APIs and
 local models according to their project requirements. It is designed for students, independent
 developers and engineers with limited budgets, and requires **no paid AI API key** to run.
 
-Version 6 adds a private workflow editor and architecture recommendations. It builds on the
-catalog, workspace, project advisor, community and opt-in benchmark laboratory. Planning runs
-locally in the API with no provider calls, workflow execution or benchmark worker requirement.
+Version 7 adds hybrid catalog search, a cited conversational assistant, reviewed source
+refreshes and private opt-in alerts. The directory, project advisor and workflow architect
+remain available without an LLM or a running worker.
 
 ## Requirements
 
 - Python 3.12+ (3.10+ also supported)
-- PostgreSQL 14+ (verified on PostgreSQL 17.4)
+- PostgreSQL 14+ with [pgvector](https://github.com/pgvector/pgvector#installation)
+  installed on the database server (tested with PostgreSQL 17.4 and pgvector 0.8.1).
 - Node.js 20+ and npm (for the frontend)
 - pip
 - Optional: local [Ollama](https://ollama.com/) for AI-assisted extraction, or a Gemini API key
@@ -46,6 +47,14 @@ psql -U postgres -c "CREATE DATABASE modelatlas OWNER modelatlas;"
 psql -U postgres -c "CREATE DATABASE modelatlas_test OWNER modelatlas;"
 ```
 
+Install pgvector for the server's PostgreSQL major version. Installing the Python package alone
+does not install the server extension. Have the database administrator enable it once per database:
+
+```powershell
+psql -U postgres -d modelatlas -c "CREATE EXTENSION IF NOT EXISTS vector;"
+psql -U postgres -d modelatlas_test -c "CREATE EXTENSION IF NOT EXISTS vector;"
+```
+
 Migrate, seed and start the backend:
 
 ```powershell
@@ -67,11 +76,67 @@ Open http://127.0.0.1:5173. Vite proxies `/api` to `http://127.0.0.1:8000`, so n
 changes are required for local development. Swagger docs remain available at
 http://127.0.0.1:8000/docs.
 
+### V7 discovery and knowledge operations
+
+On V6 upgrades, keep your existing database and `.env`. Back up the database, install the
+extension above, run `python -m pip install -r requirements.txt` and `alembic upgrade head`.
+Set `APP_VERSION=7.0.0` if overridden. Start the API and UI as above. In a third terminal,
+run `python -m app.benchmarks.worker` for scheduled indexing, refreshes and email delivery.
+This also processes previously authorized V5 benchmark jobs. No new benchmark is submitted.
+
+1. Open **Knowledge search** (`/discover`). Try `vectors`, `local models suitable for limited hardware`
+   or `models with structured JSON output`. Inspect dated evidence and compare the result with
+   the offering detail page. A missing fact stays unknown. An empty result is possible.
+2. Enable **Assistant**, ask about coding, then narrow to local deployment. Use **Start over**
+   to clear prior text. Sign in to restrict retrieval to a confirmed profile. For hard filters
+   use the exact fields; inferred English intent is limited. API usage defaults to 10,000 requests
+   with 1,000 input and 500 output tokens each. Tier eligibility does not guarantee free usage.
+3. Bookmark an offering and enable **Catalog alerts** (`/alerts`). In an isolated test catalog,
+   have an admin change that offering's price using the existing admin API. Refresh the inbox,
+   mark the alert read, and compare saved workflow versions. No assignments are rewritten.
+4. Administrators open **Community → Moderation dashboard** for source status, pending proposals,
+   history and community corrections. Inspect the official source before applying a proposal.
+   For unmatched models, uncertain prices, possible removal or free-tier changes, verify and
+   edit through the existing catalog admin API/CLI, then choose **Resolved manually**.
+
+**Indexing.** The offline domain vocabulary works immediately. To use learned embeddings,
+install `nomic-embed-text:latest` locally in Ollama, run it on loopback port 11434 and set
+`DISCOVERY_EMBEDDINGS=ollama` for both processes. Restart and reindex. The adapter requests CPU
+inference. If GPU initialization stalls on Windows, launch `ollama serve` with
+`$env:CUDA_VISIBLE_DEVICES='-1'` in that terminal. No automatic model
+downloads. A worker tick indexes changed public records every `DISCOVERY_INDEX_MINUTES` (60).
+An administrator can `POST /api/v1/discovery/index?full=true` with a bearer token in Swagger.
+The default `full=false` skips unchanged records. Verification ages at `DISCOVERY_STALE_DAYS` (90).
+
+**Opt-in collection.** `DISCOVERY_REFRESH={}` makes no external collection requests. Only enable
+a source after confirming permission and current terms, e.g. `DISCOVERY_REFRESH={"openrouter":1440,"ollama_docs":10080}`.
+Values are minutes (minimum 60); restart the worker after changes. The first checks are due
+at startup. OpenRouter's public model listing maps only exact `OpenRouter` provider and
+model-version IDs. Other IDs enter review. The Ollama documentation index maps to `Ollama`.
+Review pending changes before accepting. HTTP failures, redirects, robots restrictions,
+invalid content and suspected secrets can block collection. Inspect **Catalog review** for the
+last check, next attempt and sanitized error category. Remove a source from configuration to stop it.
+
+**Email.** Configure only through protected environment variables: `DISCOVERY_SMTP_HOST`,
+`DISCOVERY_SMTP_USER` (also sender), `DISCOVERY_SMTP_PASSWORD`, and `DISCOVERY_EMAIL_RECIPIENTS`
+(JSON array of individually verified account addresses). Require authenticated implicit TLS on
+port 465. Verify account ownership independently before allowlisting. Users opt in separately.
+Email contains a generic notice; enable in-app alerts for details. Failed sends are marked
+failed without automatic resends. Never put credentials in catalog entries or queries.
+
+**API:** under `/api/v1/discovery`, `POST /search` and `/ask` take e.g.
+`{"query":"coding","deployment":"local","capabilities":["coding"],"budget":10}`.
+Optional `previous` contains up to four earlier questions; `alternative_to` accepts an offering ID.
+`profile_id` requires the owner token. `GET /alerts`, `PATCH /alerts/{id}?read=true` and
+`PUT /preferences` (`{"in_app":true,"email":false}`) require authentication.
+`GET /reviews?history=true`, `POST /reviews/{id}?action=accepted|rejected|resolved` and
+`POST /index` require an administrator. See [architecture](docs/architecture.md#discovery-v7).
+
 ### V6 workflow architect
 
 For an existing V5 installation, keep your `.env` and data. Run `alembic upgrade head` from
 the project root and `npm ci` in `frontend` to install React Flow. Restart the API and frontend
-as above. If you explicitly set `APP_VERSION`, update it to `6.0.0`.
+as above. Follow the V7 database prerequisites first.
 
 1. Sign in and open **Workflow architect** (`/workflows`). Select a confirmed project profile
    or enter **Transcribe audio, summarize the transcript, then request human approval**.

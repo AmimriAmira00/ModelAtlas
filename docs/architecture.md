@@ -1,8 +1,8 @@
-# Architecture (V6)
+# Architecture (V7)
 
 ## Overview
 
-ModelAtlas V6 remains a modular FastAPI application backed by PostgreSQL plus a
+ModelAtlas V7 remains a modular FastAPI application backed by PostgreSQL plus a
 React/TypeScript/Vite single-page frontend. V5 adds a separately operated benchmark worker.
 Community submissions are stored separately from verified catalog facts:
 
@@ -10,6 +10,7 @@ Community submissions are stored separately from verified catalog facts:
 Browser (React SPA) ──HTTP /api/v1──> app/main.py
                                         ├── catalog/auth/workspace/projects/community routers
                                         ├── workflows → planner → snapshots and reports
+                                        ├── discovery → public projection + pgvector → cited answers
                                         └── app/benchmarks/routers.py ──> PostgreSQL job queue
                                                                               │
                                                         python -m app.benchmarks.worker
@@ -166,6 +167,40 @@ write catalog facts.
    values, raw generations, project identifiers and credentials are excluded; contributions enter
    the existing moderation queue.
 
+## Discovery (V7)
+
+`app/discovery/index.py` projects only live public catalog records, verified source snapshots,
+approved verified discoveries and approved integration examples. Removed, disputed, stale and
+pending contributions are excluded. Only public keys, fingerprints, 768-dimensional embeddings,
+model version and indexing time persist in `search_documents`. A changed fingerprint or model
+digest invalidates a vector immediately; indexing removes withdrawn rows. PostgreSQL advisory
+locking serializes rebuilds. SQLite tests use JSON vectors and a dot product.
+
+`search.py` combines term coverage (55%) with positive cosine similarity (45%). Optional
+reranking rewards exact phrases and discounts stale evidence. A match uses its highest-scoring
+linked document. Operational constraints exclude candidates regardless of score. Numeric budgets
+use V3 USD token pricing and usage; unknown or unsupported pricing fails a hard budget. Local
+execution uses the supplied infrastructure assumption. A listed free tier has no implied quota.
+The assistant renders catalog fields, cited excerpts, age and caveats using templates; strings
+are treated as inert data. V3 profiles are owner-scoped and never embedded. Public directory and
+project recommendation routes have no inference dependency.
+
+`refresh.py` runs in a separate thread of the V5 worker every 15 seconds. `refresh_jobs`
+uses row locks, skip-locked claims and ten-minute leases. Failures retry after five minutes,
+then 30, then the configured interval; throttling delays at least a day. Collection is opt-in.
+Fixed HTTPS origins, public-address checks, pinned connections with certificate validation,
+no redirects, content-type checks and byte/time limits bound remote access. `catalog_observations`
+retains proposals and previous values. Identical observations are skipped, newer ones supersede
+pending versions, and acceptance checks for intervening edits. Accepted observations create
+V1 source snapshots. Source disappearance is a review signal only.
+
+Catalog service edits and approved changes call `impact.py` in the same transaction.
+Bookmarks, included recommendation candidates and saved primary/fallback assignments establish
+impact. `alert_preferences` enables channels explicitly; `change_alerts` deduplicates per user
+and observation. Similar offerings share deployment, capabilities and known licensing constraints;
+users must recheck their own budget and hardware. Saved designs remain frozen.
+See [ADR 0009](adr/0009-discovery.md).
+
 ## Workflow architect (V6)
 
 - `app/workflows/service.py` resolves an owned, confirmed V3 profile or extracts constraints
@@ -239,7 +274,8 @@ timezone-aware timestamps with `CURRENT_TIMESTAMP` defaults. Migrations:
 `b6c00634879d` (V1 catalog) → `c1d2e3f4a5b6` (V2 users/workspace) →
 `d4e5f6a7b8c9` (V3 projects/advisor) → `e5f6a7b8c9d0` (candidate display fields) →
 `2ad0efdd17d2` (V4 community) → `ccf4d9aae09d` (benchmark definitions/runs/jobs/results) →
-`7f3cce0148cb` (benchmark evidence on recommendation candidates) → `52d744285190` (workflow snapshots).
+`7f3cce0148cb` (benchmark evidence on recommendation candidates) → `52d744285190` (workflow snapshots)
+→ `91f00e55e4c4` (pgvector and discovery).
 
 ## Security posture
 

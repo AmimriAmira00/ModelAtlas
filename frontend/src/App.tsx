@@ -20,6 +20,8 @@ import { CommunityPage } from './pages/CommunityPage'
 import { ModerationPage } from './pages/ModerationPage'
 import { BenchmarkPage } from './pages/BenchmarkPage'
 import { lazy, Suspense } from 'react'
+import {DiscoveryPage} from './pages/DiscoveryPage'
+import {ChangesPage} from './pages/ChangesPage'
 const WorkflowPage = lazy(() => import('./pages/WorkflowPage'))
 
 export function App() {
@@ -27,6 +29,8 @@ export function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<DashboardPage />} />
+        <Route path="/discover" element={<DiscoveryPage />} />
+        <Route path="/alerts" element={<ProtectedRoute><ChangesPage /></ProtectedRoute>} />
         <Route path="/providers" element={<ProvidersPage />} />
         <Route path="/providers/:id" element={<ProviderDetailPage />} />
         <Route path="/models" element={<ModelsPage />} />

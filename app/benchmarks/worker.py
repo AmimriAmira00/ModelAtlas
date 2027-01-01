@@ -326,6 +326,7 @@ def run_one(factory=None, adapters=None) -> bool:
 
 
 def serve() -> None:
+    from app.discovery.refresh import safe_tick
     settings = get_settings()
     factory = make_session_factory(get_engine())
     adapters = adapters_from_settings(settings)
@@ -333,7 +334,12 @@ def serve() -> None:
     executor = ThreadPoolExecutor(max_workers=settings.benchmark_worker_concurrency)
     active: dict[Any, int] = {}
     last_recovery = time.monotonic()
+    maintenance = ThreadPoolExecutor(max_workers=1)
+    refresh, next_tick = None, 0
     while not STOP.is_set():
+        if time.monotonic() >= next_tick and (refresh is None or refresh.done()):
+            refresh = maintenance.submit(safe_tick, factory)
+            next_tick = time.monotonic() + 15
         if time.monotonic() - last_recovery >= 30:
             recover_stale_jobs(factory)
             last_recovery = time.monotonic()
@@ -365,6 +371,7 @@ def serve() -> None:
             active[executor.submit(execute_job, job_id, factory, adapters)] = job_id
         time.sleep(0.25 if active else 1.0)
     executor.shutdown(wait=True, cancel_futures=False)
+    maintenance.shutdown(wait=True)
 
 
 def _shutdown(_signum, _frame):

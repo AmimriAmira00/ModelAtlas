@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
+import {CatalogQueue} from './ChangesPage'
 import { useAuth } from '../auth/AuthContext'
 import { Empty, ErrorBox, Loading } from '../components/State'
 
@@ -30,7 +31,8 @@ export function ModerationPage() {
 
   async function contribution(id: number, decision: string) {
     const note = window.prompt('Moderation note (optional)') || undefined
-    try { await api.moderateContribution(id, { decision, note }); await load() }
+    const verified = decision==='approved' && window.confirm('Have you independently verified this contribution for knowledge search? Cancel approves without verification.')
+    try { await api.moderateContribution(id, { decision, note, verification_status:verified?'verified':undefined }); await load() }
     catch (e: any) { setError(e.message) }
   }
   async function review(id: number, decision: string) {
@@ -49,6 +51,7 @@ export function ModerationPage() {
     <div className="page-header"><div><h1>Community moderation</h1><p className="muted">Review submissions, reports and catalog corrections. Approval never changes verified catalog data.</p></div><Link to="/community">Community</Link></div>
     {error && <ErrorBox message={error} />}
     <div className="panel"><p>{data.notice}</p></div>
+    <CatalogQueue/>
     <div className="panel"><h2 className="section-title">Pending contributions</h2>
       {data.pending_contributions.length === 0 ? <Empty label="No pending contributions." /> : data.pending_contributions.map(item => <article className="card" key={item.id} style={{ marginBottom: 12 }}>
         <div className="row"><strong>{item.title}</strong><span className="badge">{item.kind}</span></div><p>{item.description}</p>

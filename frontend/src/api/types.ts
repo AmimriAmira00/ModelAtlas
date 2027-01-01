@@ -13,6 +13,7 @@ export type Model = {
   snapshots?: Snapshot[];
 }
 export type Offering = {
+  freshness?: string
   id: number; provider_id: number; model_id: number; provider_name: string; model_name: string; slug: string;
   model_version?: string | null; api_endpoint?: string | null; deployment_type?: string | null;
   context_window?: number | null; supported_languages?: string[] | null; input_price?: number | null; output_price?: number | null;

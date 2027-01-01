@@ -9,7 +9,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, create_engine, delete, text
+from sqlalchemy import Engine, create_engine, delete, event, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
@@ -20,6 +20,7 @@ from app.db.models import (
     ReviewHelpful, ImportedEvidence, Model, Note,
     BenchmarkCase, BenchmarkDefinition, BenchmarkJob, BenchmarkResult, BenchmarkRun,
     Workflow, WorkflowVersion, WorkflowNode, WorkflowEdge,
+    SearchDocument, RefreshJob, Observation, AlertPreference, ChangeAlert,
     Offering, OfferingTag, Project, ProjectProfile, Provider, Recommendation,
     RecommendationCandidate, ScoringConfig, Snapshot, Source, User, UserTag, model_categories,
 )
@@ -37,6 +38,7 @@ def _alembic_config(url: str) -> Config:
 def _clear_data(session: Session) -> None:
     # child tables first
     for table in (
+        ChangeAlert, AlertPreference, Observation, RefreshJob, SearchDocument,
         WorkflowEdge, WorkflowNode, WorkflowVersion, Workflow,
         BenchmarkResult, BenchmarkJob, BenchmarkRun, BenchmarkCase, BenchmarkDefinition,
         ModerationAction, ReviewHelpful, ContributionVote, CommunityComment, ContributionReport,
@@ -56,6 +58,13 @@ def test_engine(tmp_path_factory: pytest.TempPathFactory) -> Generator[Engine, N
     settings = get_settings()
     url = settings.test_database_url or f"sqlite:///{tmp_path_factory.mktemp('db') / 'test.db'}"
     engine = create_engine(url, pool_pre_ping=True, future=True)
+    if engine.dialect.name == "sqlite":
+        # Older community migrations use PostgreSQL's now() as a server default.
+        from datetime import datetime, timezone
+
+        @event.listens_for(engine, "connect")
+        def sqlite_now(connection, _):
+            connection.create_function("now", 0, lambda: datetime.now(timezone.utc).isoformat())
     cfg = _alembic_config(url)
     command.upgrade(cfg, "head")
     yield engine

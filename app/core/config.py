@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "ModelAtlas"
-    app_version: str = "6.0.0"
+    app_version: str = "7.0.0"
     environment: str = "local"
     debug: bool = False
     database_url: str = "postgresql+psycopg://modelatlas:modelatlas@localhost:5432/modelatlas"
@@ -49,6 +49,15 @@ class Settings(BaseSettings):
     benchmark_worker_concurrency: int = Field(default=2, ge=1, le=32)
     benchmark_max_job_attempts: int = Field(default=2, ge=1, le=5)
     benchmark_request_timeout_seconds: float = Field(default=60.0, ge=1, le=300)
+    discovery_embeddings: str = Field(default="offline", pattern="^(offline|ollama)$")
+    discovery_stale_days: int = Field(default=90, ge=1, le=3650)
+    discovery_index_minutes: int = Field(default=60, ge=1)
+    # Source name -> interval in minutes. Empty disables all internet collection.
+    discovery_refresh: dict[str, int] = Field(default_factory=dict)
+    discovery_smtp_host: Optional[str] = None
+    discovery_smtp_user: Optional[str] = None
+    discovery_smtp_password: Optional[str] = Field(default=None, repr=False)
+    discovery_email_recipients: list[str] = Field(default_factory=list)
 
     @property
     def allowed_origins(self) -> list[str]:

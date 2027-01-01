@@ -69,7 +69,7 @@ export function OfferingDetailPage() {
         <dt>Structured output</dt><dd><BoolBadge value={offering.structured_output} /></dd>
         <dt>Rate limits</dt><dd>{offering.requests_per_minute || offering.tokens_per_minute ? `${offering.requests_per_minute ?? 'unknown'} RPM / ${offering.tokens_per_minute ?? 'unknown'} TPM` : <span className="badge unknown">Unknown</span>}</dd>
         <dt>Hardware requirements</dt><dd><Unknown value={offering.hardware_requirements} /></dd>
-        <dt>Last verified</dt><dd>{fmtDate(offering.last_verified_at)}</dd>
+        <dt>Last verified</dt><dd>{fmtDate(offering.last_verified_at)} · {offering.freshness||'unknown'}</dd>
         <dt>API endpoint</dt><dd><Unknown value={offering.api_endpoint} /></dd>
       </dl></div>
 

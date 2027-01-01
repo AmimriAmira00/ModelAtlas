@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext'
 
 const nav = [
   { to: '/', label: 'Discovery' },
+  { to: '/discover', label: 'Knowledge search' },
   { to: '/providers', label: 'Providers' },
   { to: '/models', label: 'Models' },
   { to: '/community', label: 'Community' },
@@ -17,6 +18,7 @@ const authNav = [
   { to: '/bookmarks', label: 'Bookmarks' },
   { to: '/notes', label: 'Notes' },
   { to: '/settings', label: 'Account settings' },
+  { to: '/alerts', label: 'Catalog alerts' },
 ]
 
 export function Layout() {
